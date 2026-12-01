@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
 import { Soup } from 'lucide-react'
 import { PageHeader } from '@/components'
 import { db, type MealStatus } from '@/db'
@@ -23,13 +24,21 @@ export function FeedingView() {
   )
 
   return (
-    <div className="pb-6">
+    <div className="pb-24">
       <PageHeader title="Feeding" icon={Soup} />
       <div className="space-y-4 px-4 pt-4">
         {ordered.length === 0 ? (
-          <p className="rounded-2xl bg-surface px-4 py-8 text-center text-sm text-muted shadow-sm">
-            No cooked meals yet. Mark a meal as Cooked on the Planar tab to start feeding.
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface px-4 py-8 text-center shadow-sm">
+            <p className="text-sm text-muted">
+              No cooked meals yet. Mark a meal as Cooked on the Planar tab to start feeding.
+            </p>
+            <Link
+              to="/planar"
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
+            >
+              Go to Planar
+            </Link>
+          </div>
         ) : (
           ordered.map((entry) => (
             <FeedingCard

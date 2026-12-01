@@ -11,6 +11,7 @@ export function SlotManager() {
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newTime, setNewTime] = useState('12:00')
+  const [error, setError] = useState<string | null>(null)
 
   if (!slots) return <p className="text-sm text-muted">Loading…</p>
 
@@ -32,6 +33,15 @@ export function SlotManager() {
   }
 
   const updateSlot = async (id: string, patch: Partial<Slot>) => {
+    if (patch.name !== undefined) {
+      const trimmed = patch.name.trim()
+      if (!trimmed) {
+        setError('Slot name cannot be empty.')
+        return
+      }
+      patch = { ...patch, name: trimmed }
+    }
+    setError(null)
     await db.slots.update(id, patch)
   }
 
@@ -40,17 +50,28 @@ export function SlotManager() {
       window.alert('Keep at least one day slot.')
       return
     }
-    if (!window.confirm('Remove this slot? Existing plan entries keep their slot id.')) {
-      return
-    }
-    await db.slots.delete(id)
+    const planned = await db.planEntries.where('slotId').equals(id).count()
+    const message =
+      planned > 0
+        ? `Remove this slot and delete ${planned} planned meal${planned === 1 ? '' : 's'} linked to it?`
+        : 'Remove this slot?'
+    if (!window.confirm(message)) return
+
+    await db.transaction('rw', [db.slots, db.planEntries], async () => {
+      await db.planEntries.where('slotId').equals(id).delete()
+      await db.slots.delete(id)
+    })
     const remaining = slots.filter((s) => s.id !== id)
     await persistOrder(remaining)
+    setError(null)
   }
 
   const addSlot = async () => {
     const name = newName.trim()
-    if (!name) return
+    if (!name) {
+      setError('Enter a slot name.')
+      return
+    }
     await db.slots.put({
       id: crypto.randomUUID(),
       name,
@@ -60,6 +81,7 @@ export function SlotManager() {
     setNewName('')
     setNewTime('12:00')
     setAdding(false)
+    setError(null)
   }
 
   return (
@@ -76,24 +98,30 @@ export function SlotManager() {
                 aria-label="Move up"
                 onClick={() => void move(index, -1)}
                 disabled={index === 0}
-                className="rounded-lg p-1 text-muted disabled:opacity-30 hover:bg-lilac"
+                className="rounded-lg p-2 text-muted disabled:opacity-30 hover:bg-lilac"
               >
-                <ChevronUp className="size-4" />
+                <ChevronUp className="size-5" />
               </button>
               <button
                 type="button"
                 aria-label="Move down"
                 onClick={() => void move(index, 1)}
                 disabled={index === slots.length - 1}
-                className="rounded-lg p-1 text-muted disabled:opacity-30 hover:bg-lilac"
+                className="rounded-lg p-2 text-muted disabled:opacity-30 hover:bg-lilac"
               >
-                <ChevronDown className="size-4" />
+                <ChevronDown className="size-5" />
               </button>
             </div>
             <div className="flex-1 space-y-2">
               <input
                 value={slot.name}
                 onChange={(e) => void updateSlot(slot.id, { name: e.target.value })}
+                onBlur={(e) => {
+                  if (!e.target.value.trim()) {
+                    // Revert empty rename visually via live query; keep last good name.
+                    e.target.value = slot.name
+                  }
+                }}
                 className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm font-semibold outline-none focus:border-primary"
               />
               <label className="flex items-center gap-2 text-xs text-muted">
@@ -124,7 +152,10 @@ export function SlotManager() {
         <div className="rounded-2xl border border-dashed border-border bg-lilac-soft p-3">
           <input
             value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            onChange={(e) => {
+              setNewName(e.target.value)
+              setError(null)
+            }}
             placeholder="Slot name"
             className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
           />
@@ -144,7 +175,10 @@ export function SlotManager() {
             </button>
             <button
               type="button"
-              onClick={() => setAdding(false)}
+              onClick={() => {
+                setAdding(false)
+                setError(null)
+              }}
               className="rounded-xl px-3 py-2 text-xs font-semibold text-muted"
             >
               Cancel
@@ -161,6 +195,8 @@ export function SlotManager() {
           Add slot
         </button>
       )}
+
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
   )
 }

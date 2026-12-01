@@ -208,11 +208,15 @@ export interface RestoreOptions {
   database?: BabyMealDB
 }
 
+export interface RestoreResult {
+  restored: boolean
+}
+
 /** Replace all tables from a validated backup in a single transaction. */
 export async function restoreBackup(
   payload: BackupPayload,
   options: RestoreOptions = {},
-): Promise<void> {
+): Promise<RestoreResult> {
   const database = options.database ?? db
   const confirmFn =
     options.confirm ??
@@ -224,7 +228,7 @@ export async function restoreBackup(
         : true)
 
   const ok = await confirmFn()
-  if (!ok) return
+  if (!ok) return { restored: false }
 
   const tables = payload.tables
   const ingredients = tables.ingredients.map((row) =>
@@ -271,6 +275,7 @@ export async function restoreBackup(
       ])
     },
   )
+  return { restored: true }
 }
 
 function backupFilename(date = new Date()): string {
@@ -298,7 +303,7 @@ export async function downloadBackup(database: BabyMealDB = db): Promise<void> {
 export async function restoreFromFile(
   file: File,
   options: RestoreOptions = {},
-): Promise<void> {
+): Promise<RestoreResult> {
   const text = await file.text()
   let json: unknown
   try {
@@ -307,5 +312,5 @@ export async function restoreFromFile(
     throw new Error('Backup file is not valid JSON')
   }
   const payload = parseBackup(json)
-  await restoreBackup(payload, options)
+  return restoreBackup(payload, options)
 }

@@ -1,5 +1,6 @@
 export { AppShell } from './AppShell'
 export { BottomNav } from './BottomNav'
+export { MediaThumb } from './MediaThumb'
 export { PageHeader } from './PageHeader'
 export { PhotoPicker } from './PhotoPicker'
 export { Sheet } from './Sheet'

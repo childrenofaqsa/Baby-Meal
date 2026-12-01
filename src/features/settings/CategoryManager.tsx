@@ -10,6 +10,7 @@ export function CategoryManager() {
   }, [])
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
+  const [error, setError] = useState<string | null>(null)
 
   if (!categories) return <p className="text-sm text-muted">Loading…</p>
 
@@ -31,7 +32,13 @@ export function CategoryManager() {
   }
 
   const rename = async (id: string, name: string) => {
-    await db.categories.update(id, { name })
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setError('Category name cannot be empty.')
+      return
+    }
+    setError(null)
+    await db.categories.update(id, { name: trimmed })
   }
 
   const remove = async (id: string) => {
@@ -45,11 +52,15 @@ export function CategoryManager() {
     if (!window.confirm('Remove this category?')) return
     await db.categories.delete(id)
     await persistOrder(categories.filter((c) => c.id !== id))
+    setError(null)
   }
 
   const add = async () => {
     const name = newName.trim()
-    if (!name) return
+    if (!name) {
+      setError('Enter a category name.')
+      return
+    }
     await db.categories.put({
       id: crypto.randomUUID(),
       name,
@@ -57,6 +68,7 @@ export function CategoryManager() {
     })
     setNewName('')
     setAdding(false)
+    setError(null)
   }
 
   return (
@@ -86,6 +98,11 @@ export function CategoryManager() {
           <input
             value={cat.name}
             onChange={(e) => void rename(cat.id, e.target.value)}
+            onBlur={(e) => {
+              if (!e.target.value.trim()) {
+                e.target.value = cat.name
+              }
+            }}
             className="flex-1 rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm font-semibold outline-none focus:border-primary"
           />
           <button
@@ -103,7 +120,10 @@ export function CategoryManager() {
         <div className="rounded-2xl border border-dashed border-border bg-lilac-soft p-3">
           <input
             value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            onChange={(e) => {
+              setNewName(e.target.value)
+              setError(null)
+            }}
             placeholder="Category name"
             className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
           />
@@ -117,7 +137,10 @@ export function CategoryManager() {
             </button>
             <button
               type="button"
-              onClick={() => setAdding(false)}
+              onClick={() => {
+                setAdding(false)
+                setError(null)
+              }}
               className="rounded-xl px-3 py-2 text-xs font-semibold text-muted"
             >
               Cancel
@@ -134,6 +157,8 @@ export function CategoryManager() {
           Add category
         </button>
       )}
+
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
   )
 }

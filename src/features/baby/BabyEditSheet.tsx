@@ -20,6 +20,7 @@ export function BabyEditSheet({ open, baby, onClose }: BabyEditSheetProps) {
   const [vaccinationNotes, setVaccinationNotes] = useState('')
   const [photoBlob, setPhotoBlob] = useState<Blob | undefined>()
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const previewUrl = useObjectUrl(photoBlob)
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export function BabyEditSheet({ open, baby, onClose }: BabyEditSheetProps) {
     setAllergies(baby?.allergies ?? '')
     setVaccinationNotes(baby?.vaccinationNotes ?? '')
     setPhotoBlob(baby?.photoBlob)
+    setError(null)
   }, [open, baby])
 
   const handlePick = async (file: File) => {
@@ -41,10 +43,11 @@ export function BabyEditSheet({ open, baby, onClose }: BabyEditSheetProps) {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      window.alert('Please enter a name')
+      setError('Please enter a name')
       return
     }
     setSaving(true)
+    setError(null)
     try {
       const profile: BabyProfile = {
         id: baby?.id ?? 'baby-default',
@@ -59,6 +62,8 @@ export function BabyEditSheet({ open, baby, onClose }: BabyEditSheetProps) {
       if (photoBlob) profile.photoBlob = photoBlob
       await db.baby.put(profile)
       onClose()
+    } catch {
+      setError('Could not save profile.')
     } finally {
       setSaving(false)
     }
@@ -143,6 +148,8 @@ export function BabyEditSheet({ open, baby, onClose }: BabyEditSheetProps) {
             className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-lilac-soft px-4 py-3 outline-none focus:border-primary"
           />
         </label>
+
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
 
         <button
           type="button"

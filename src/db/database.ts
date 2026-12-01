@@ -9,7 +9,7 @@ import type {
   Slot,
 } from './schema'
 import { SCHEMA_VERSION } from './schema'
-import { seedDatabase } from './seed'
+import { SEED_IMAGE_VERSION, refreshSeedImages, seedDatabase } from './seed'
 
 export class BabyMealDB extends Dexie {
   categories!: EntityTable<Category, 'id'>
@@ -49,6 +49,14 @@ export async function initDb(): Promise<void> {
       if (!seeded) {
         await seedDatabase(db)
         await db.meta.put({ key: 'seeded', value: '1' })
+        await db.meta.put({ key: 'seed-image-version', value: SEED_IMAGE_VERSION })
+        return
+      }
+
+      const imageVersion = await db.meta.get('seed-image-version')
+      if (imageVersion?.value !== SEED_IMAGE_VERSION) {
+        await refreshSeedImages(db)
+        await db.meta.put({ key: 'seed-image-version', value: SEED_IMAGE_VERSION })
       }
     })()
   }

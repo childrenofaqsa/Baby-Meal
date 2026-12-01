@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
 import { GripVertical, Search } from 'lucide-react'
@@ -10,6 +10,7 @@ import { IngredientCard } from './IngredientCard'
 
 export function IngredientsView() {
   const navigate = useNavigate()
+  const searchRef = useRef<HTMLInputElement>(null)
   const [categoryId, setCategoryId] = useState<string | 'all'>('all')
   const [reorderMode, setReorderMode] = useState(false)
   const [query, setQuery] = useState('')
@@ -19,6 +20,7 @@ export function IngredientsView() {
     [],
   )
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), [])
+  const isLoading = ingredients === undefined
 
   const selectedIngredientIds = useSelectionStore((s) => s.selectedIngredientIds)
   const toggleIngredient = useSelectionStore((s) => s.toggleIngredient)
@@ -101,9 +103,14 @@ export function IngredientsView() {
             >
               {reorderMode ? 'Done' : 'Reorder'}
             </button>
-            <span className="rounded-full bg-white/15 p-2 text-white" aria-hidden>
+            <button
+              type="button"
+              onClick={() => searchRef.current?.focus()}
+              className="rounded-full bg-white/15 p-2 text-white"
+              aria-label="Search ingredients"
+            >
               <Search className="size-4" />
-            </span>
+            </button>
           </div>
         }
       />
@@ -112,6 +119,7 @@ export function IngredientsView() {
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
           <input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -138,44 +146,50 @@ export function IngredientsView() {
       ) : null}
 
       <div className="flex-1 space-y-5 px-4 pb-4">
-        {grouped ? (
-          grouped.map(({ category, items }) => (
-            <section key={category.id}>
-              <h2 className="mb-2 text-sm font-bold text-ink">{category.name}</h2>
-              <div className="grid grid-cols-3 gap-3">
-                {items.map((ingredient) => (
+        {isLoading ? (
+          <p className="py-10 text-center text-sm text-muted">Loading ingredients…</p>
+        ) : (
+          <>
+            {grouped ? (
+              grouped.map(({ category, items }) => (
+                <section key={category.id}>
+                  <h2 className="mb-2 text-sm font-bold text-ink">{category.name}</h2>
+                  <div className="grid grid-cols-3 gap-3">
+                    {items.map((ingredient) => (
+                      <IngredientCard
+                        key={ingredient.id}
+                        ingredient={ingredient}
+                        selected={selectedIngredientIds.includes(ingredient.id)}
+                        reorderMode={false}
+                        onToggleSelect={() => toggleIngredient(ingredient.id)}
+                        onToggleFavorite={() => void toggleFavorite(ingredient)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))
+            ) : (
+              <SortableGrid
+                items={visible}
+                disabled={!reorderMode}
+                onReorder={(items) => void handleReorder(items)}
+                renderItem={(ingredient) => (
                   <IngredientCard
-                    key={ingredient.id}
                     ingredient={ingredient}
                     selected={selectedIngredientIds.includes(ingredient.id)}
-                    reorderMode={false}
+                    reorderMode={reorderMode}
                     onToggleSelect={() => toggleIngredient(ingredient.id)}
                     onToggleFavorite={() => void toggleFavorite(ingredient)}
                   />
-                ))}
-              </div>
-            </section>
-          ))
-        ) : (
-          <SortableGrid
-            items={visible}
-            disabled={!reorderMode}
-            onReorder={(items) => void handleReorder(items)}
-            renderItem={(ingredient) => (
-              <IngredientCard
-                ingredient={ingredient}
-                selected={selectedIngredientIds.includes(ingredient.id)}
-                reorderMode={reorderMode}
-                onToggleSelect={() => toggleIngredient(ingredient.id)}
-                onToggleFavorite={() => void toggleFavorite(ingredient)}
+                )}
               />
             )}
-          />
-        )}
 
-        {visible.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">No ingredients found.</p>
-        ) : null}
+            {visible.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted">No ingredients found.</p>
+            ) : null}
+          </>
+        )}
       </div>
 
       {selectedCount > 0 && !reorderMode ? (

@@ -1,4 +1,5 @@
-import { Heart } from 'lucide-react'
+import { Carrot, Heart } from 'lucide-react'
+import { MediaThumb } from '@/components'
 import type { Ingredient } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
@@ -48,13 +49,13 @@ export function IngredientCard({
         className="flex w-full flex-col items-center gap-1.5 disabled:pointer-events-none"
         aria-pressed={selected}
       >
-        <span className="flex size-[4.5rem] items-center justify-center overflow-hidden rounded-2xl bg-lilac-soft">
-          {src ? (
-            <img src={src} alt="" className="size-full object-contain p-1" loading="lazy" />
-          ) : (
-            <span className="text-xs text-muted">No image</span>
-          )}
-        </span>
+        <MediaThumb
+          src={src}
+          className="size-[4.5rem] rounded-2xl bg-lilac-soft text-primary"
+          imgClassName="size-full object-contain p-1"
+          icon={Carrot}
+          iconClassName="size-6"
+        />
         <span className="line-clamp-2 min-h-[2.5rem] text-center text-xs font-semibold leading-snug text-ink">
           {ingredient.name}
         </span>

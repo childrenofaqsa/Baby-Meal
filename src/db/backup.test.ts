@@ -128,7 +128,8 @@ describe('backup round-trip', () => {
 
     expect(await database.ingredients.count()).toBe(0)
 
-    await restoreBackup(validated, { database, confirm: () => true })
+    const restored = await restoreBackup(validated, { database, confirm: () => true })
+    expect(restored).toEqual({ restored: true })
 
     expect(await database.categories.count()).toBe(SEED_CATEGORIES.length)
     expect(await database.slots.count()).toBe(SEED_SLOTS.length)
@@ -159,7 +160,8 @@ describe('backup round-trip', () => {
 
   it('aborts restore when confirm returns false', async () => {
     const payload = await buildBackup(database)
-    await restoreBackup(payload, { database, confirm: () => false })
+    const result = await restoreBackup(payload, { database, confirm: () => false })
+    expect(result).toEqual({ restored: false })
     expect(await database.ingredients.count()).toBe(1)
   })
 })

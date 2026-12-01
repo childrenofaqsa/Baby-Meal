@@ -1,4 +1,5 @@
 import { Baby, Check, Heart } from 'lucide-react'
+import { MediaThumb } from '@/components'
 import type { Meal } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
@@ -43,11 +44,7 @@ export function MealListItem({
         onClick={onToggle}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <span className="size-14 shrink-0 overflow-hidden rounded-full bg-lilac">
-          {src ? (
-            <img src={src} alt="" className="size-full object-cover" loading="lazy" />
-          ) : null}
-        </span>
+        <MediaThumb src={src} className="size-14 rounded-full bg-lilac text-primary" />
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-bold text-ink">{meal.name}</span>

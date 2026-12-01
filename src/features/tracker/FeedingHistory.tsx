@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns'
 import { CheckCircle2 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { MediaThumb } from '@/components'
 import { db, type Meal, type PlanEntry } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
@@ -17,13 +18,11 @@ function FeedingRow({ entry, meal }: FeedingRowProps) {
 
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 shadow-sm">
-      <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-lilac">
-        {src ? (
-          <img src={src} alt="" className="size-full object-cover" />
-        ) : (
-          <span className="text-xs font-semibold text-primary">Meal</span>
-        )}
-      </span>
+      <MediaThumb
+        src={src}
+        className="size-12 rounded-full bg-lilac text-primary"
+        iconClassName="size-4"
+      />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted">
           {format(parseISO(when), 'MMM d, yyyy • h:mm a')}

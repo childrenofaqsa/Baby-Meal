@@ -57,8 +57,10 @@ export default function App() {
     )
   }
 
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '')
+
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="/ingredients" replace />} />

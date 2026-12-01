@@ -42,7 +42,15 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
     const first = otherSelectable.find(
       (i) => !otherRows.some((row) => row.ingredientId === i.id),
     )
-    if (!first) return
+    if (!first) {
+      setError(
+        otherSelectable.length === 0
+          ? 'No ingredients left to add. Pick fewer main ingredients first.'
+          : 'All available ingredients are already listed.',
+      )
+      return
+    }
+    setError(null)
     setOtherRows((prev) => [...prev, { ingredientId: first.id, qty: 1, unit: 'g' }])
   }
 
@@ -63,6 +71,13 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
     }
     if (mainIds.length === 0) {
       setError('Pick at least one main ingredient.')
+      return
+    }
+    const invalidQty = otherRows.some(
+      (row) => !Number.isFinite(row.qty) || row.qty <= 0,
+    )
+    if (invalidQty) {
+      setError('Other ingredient quantities must be greater than 0.')
       return
     }
 
@@ -105,25 +120,31 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
 
       <div className="space-y-2">
         <span className="text-sm font-medium text-ink">Main ingredients</span>
-        <div className="flex max-h-36 flex-wrap gap-2 overflow-y-auto">
-          {ingredientOptions.map((ing) => {
-            const active = mainIds.includes(ing.id)
-            return (
-              <button
-                key={ing.id}
-                type="button"
-                onClick={() => toggleMain(ing.id)}
-                className={[
-                  'rounded-full border px-3 py-1 text-xs font-medium',
-                  active
-                    ? 'border-primary bg-primary text-white'
-                    : 'border-border bg-surface text-ink',
-                ].join(' ')}
-              >
-                {ing.name}
-              </button>
-            )
-          })}
+        <div className="relative">
+          <div className="flex max-h-52 flex-wrap gap-2 overflow-y-auto pb-3">
+            {ingredientOptions.map((ing) => {
+              const active = mainIds.includes(ing.id)
+              return (
+                <button
+                  key={ing.id}
+                  type="button"
+                  onClick={() => toggleMain(ing.id)}
+                  className={[
+                    'rounded-full border px-3 py-1 text-xs font-medium',
+                    active
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-surface text-ink',
+                  ].join(' ')}
+                >
+                  {ing.name}
+                </button>
+              )
+            })}
+          </div>
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
+            aria-hidden
+          />
         </div>
       </div>
 
@@ -161,13 +182,18 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
               </select>
               <input
                 type="number"
-                min={0}
+                min={0.01}
                 step="any"
                 value={row.qty}
                 onChange={(e) => {
                   const next = [...otherRows]
-                  next[index] = { ...row, qty: Number(e.target.value) || 0 }
+                  const qty = Number(e.target.value)
+                  next[index] = {
+                    ...row,
+                    qty: Number.isFinite(qty) ? qty : 0,
+                  }
                   setOtherRows(next)
+                  setError(null)
                 }}
                 className="w-16 rounded-xl border border-border bg-lilac-soft px-2 py-2 text-sm"
               />

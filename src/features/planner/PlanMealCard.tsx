@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { StatusChip } from '@/components'
 import type { Meal, MealStatus, PlanEntry } from '@/db'
 import { db } from '@/db'
@@ -14,7 +15,10 @@ interface PlanMealCardProps {
 
 export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
   const now = useNow()
-  const countdown = getCountdown(entry.serveAt, now)
+  const countdown = getCountdown(entry.serveAt, now, {
+    status: entry.status,
+    servedAt: entry.servedAt,
+  })
   const [editingStatus, setEditingStatus] = useState(false)
 
   const updateStatus = async (status: MealStatus) => {
@@ -25,6 +29,17 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
   const updateRemark = async (remark: string) => {
     if (remark === entry.remark) return
     await db.planEntries.update(entry.id, { remark })
+  }
+
+  const removeEntry = async () => {
+    if (
+      !window.confirm(
+        'Remove this meal from the plan? This deletes the entry (use Discard status to keep waste tracking).',
+      )
+    ) {
+      return
+    }
+    await db.planEntries.delete(entry.id)
   }
 
   return (
@@ -43,14 +58,24 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
               </h3>
               <p className="text-xs text-muted">Serve {countdown.absolute}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setEditingStatus((open) => !open)}
-              aria-expanded={editingStatus}
-              aria-label="Change status"
-            >
-              <StatusChip status={entry.status} />
-            </button>
+            <div className="flex shrink-0 items-start gap-1">
+              <button
+                type="button"
+                onClick={() => setEditingStatus((open) => !open)}
+                aria-expanded={editingStatus}
+                aria-label="Change status"
+              >
+                <StatusChip status={entry.status} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void removeEntry()}
+                aria-label={`Remove ${meal?.name ?? 'meal'} from plan`}
+                className="rounded-lg p-1.5 text-danger hover:bg-rose-50"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
           </div>
           <p
             className={`mt-1 text-sm font-semibold ${
@@ -64,7 +89,9 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
 
       {editingStatus ? (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="mb-2 text-xs font-medium text-muted">Status</p>
+          <p className="mb-2 text-xs font-medium text-muted">
+            Status (Discard keeps the entry for waste tracking)
+          </p>
           <StatusSelect value={entry.status} onChange={updateStatus} />
         </div>
       ) : null}

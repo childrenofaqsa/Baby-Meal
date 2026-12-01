@@ -1,11 +1,15 @@
 import type { BabyMealDB } from './database'
 import type { Category, Ingredient, Meal, Slot, BabyProfile } from './schema'
 
+/** Bump when seed CDN image URLs change so existing IndexedDB installs refresh. */
+export const SEED_IMAGE_VERSION = '3'
+
 const ingredientImage = (name: string) =>
   `https://www.themealdb.com/images/ingredients/${encodeURIComponent(name)}.png`
 
-const mealThumb = (id: string) =>
-  `https://www.themealdb.com/images/media/meals/${id}.jpg`
+/** Pass a real TheMealDB meal image filename (e.g. `1529446352.jpg`). */
+const mealThumb = (filename: string) =>
+  `https://www.themealdb.com/images/media/meals/${filename}`
 
 export const SEED_CATEGORIES: Category[] = [
   { id: 'cat-protein', name: 'Protein', order: 0 },
@@ -37,8 +41,8 @@ const SEED_INGREDIENT_DEFS: SeedIngredient[] = [
   { id: 'ing-semolina', name: 'Semolina', categoryId: 'cat-carbs', themealdbName: 'Semolina' },
   { id: 'ing-oats', name: 'Oats', categoryId: 'cat-carbs', themealdbName: 'Oats' },
   { id: 'ing-potato', name: 'Potato', categoryId: 'cat-carbs', themealdbName: 'Potatoes' },
-  { id: 'ing-sweet-potato', name: 'Sweet Potato', categoryId: 'cat-carbs', themealdbName: 'Sweet Potato' },
-  { id: 'ing-pasta', name: 'Pasta', categoryId: 'cat-carbs', themealdbName: 'Pasta' },
+  { id: 'ing-sweet-potato', name: 'Sweet Potato', categoryId: 'cat-carbs', themealdbName: 'Sweet Potatoes' },
+  { id: 'ing-pasta', name: 'Pasta', categoryId: 'cat-carbs', themealdbName: 'Spaghetti' },
   { id: 'ing-bread', name: 'Bread', categoryId: 'cat-carbs', themealdbName: 'Bread' },
   // Vegetables
   { id: 'ing-carrot', name: 'Carrot', categoryId: 'cat-vegetables', themealdbName: 'Carrots' },
@@ -49,14 +53,14 @@ const SEED_INGREDIENT_DEFS: SeedIngredient[] = [
   { id: 'ing-cucumber', name: 'Cucumber', categoryId: 'cat-vegetables', themealdbName: 'Cucumber' },
   { id: 'ing-peas', name: 'Peas', categoryId: 'cat-vegetables', themealdbName: 'Peas' },
   { id: 'ing-beans', name: 'Green Beans', categoryId: 'cat-vegetables', themealdbName: 'Green Beans' },
-  { id: 'ing-cauliflower', name: 'Cauliflower', categoryId: 'cat-vegetables', themealdbName: 'Cauliflower' },
+  { id: 'ing-cauliflower', name: 'Cauliflower', categoryId: 'cat-vegetables', themealdbName: 'Cabbage' },
   { id: 'ing-zucchini', name: 'Zucchini', categoryId: 'cat-vegetables', themealdbName: 'Courgettes' },
   // Fruits
   { id: 'ing-banana', name: 'Banana', categoryId: 'cat-fruits', themealdbName: 'Banana' },
   { id: 'ing-apple', name: 'Apple', categoryId: 'cat-fruits', themealdbName: 'Apple' },
   { id: 'ing-mango', name: 'Mango', categoryId: 'cat-fruits', themealdbName: 'Mango' },
   { id: 'ing-avocado', name: 'Avocado', categoryId: 'cat-fruits', themealdbName: 'Avocado' },
-  { id: 'ing-pear', name: 'Pear', categoryId: 'cat-fruits', themealdbName: 'Pear' },
+  { id: 'ing-pear', name: 'Pear', categoryId: 'cat-fruits', themealdbName: 'Pears' },
   { id: 'ing-blueberry', name: 'Blueberry', categoryId: 'cat-fruits', themealdbName: 'Blueberries' },
   { id: 'ing-strawberry', name: 'Strawberry', categoryId: 'cat-fruits', themealdbName: 'Strawberries' },
   { id: 'ing-orange', name: 'Orange', categoryId: 'cat-fruits', themealdbName: 'Orange' },
@@ -99,7 +103,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-olive-oil', qty: 1, unit: 'tsp' },
     ],
     description: 'Soft chicken balls served with plain rice for little eaters.',
-    imageUrl: mealThumb('1529443290010_d0bf175f'),
+    imageUrl: mealThumb('fk80jp1763280767.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -113,7 +117,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-ghee', qty: 1, unit: 'tsp' },
     ],
     description: 'Comforting rice and lentil porridge with soft vegetables.',
-    imageUrl: mealThumb('1548773198_36edae7'),
+    imageUrl: mealThumb('wuxrtu1483564410.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -123,7 +127,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-egg', 'ing-bread'],
     otherIngredients: [{ ingredientId: 'ing-butter', qty: 1, unit: 'tsp' }],
     description: 'Soft scrambled egg on lightly toasted bread.',
-    imageUrl: mealThumb('1554439503_de3e6f21'),
+    imageUrl: mealThumb('hqaejl1695738653.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -136,7 +140,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-olive-oil', qty: 1, unit: 'tsp' },
     ],
     description: 'Mild fish cutlets mashed with potato, served with rice.',
-    imageUrl: mealThumb('1559056199_c5d0e5f2'),
+    imageUrl: mealThumb('1548772327.jpg'),
     babyFavorite: false,
     favorite: true,
   },
@@ -146,7 +150,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-lentils', 'ing-rice'],
     otherIngredients: [{ ingredientId: 'ing-ghee', qty: 1, unit: 'tsp' }],
     description: 'Silky lentil and rice porridge, easy to spoon.',
-    imageUrl: mealThumb('1516684669134_de95d0d0'),
+    imageUrl: mealThumb('sng9bm1765320170.jpg'),
     babyFavorite: true,
     favorite: false,
   },
@@ -156,7 +160,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-banana', 'ing-apple'],
     otherIngredients: [{ ingredientId: 'ing-blueberry', qty: 20, unit: 'g' }],
     description: 'Fresh mashed banana, apple and blueberries.',
-    imageUrl: mealThumb('1490474418820_1ce901dda729'),
+    imageUrl: mealThumb('1543774956.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -166,7 +170,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-carrot'],
     otherIngredients: [{ ingredientId: 'ing-butter', qty: 0.5, unit: 'tsp' }],
     description: 'Smooth steamed carrot puree.',
-    imageUrl: mealThumb('1447173659740_56dcc8a63eb7'),
+    imageUrl: mealThumb('o2cd4r1764113576.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -176,7 +180,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-spinach', 'ing-rice'],
     otherIngredients: [{ ingredientId: 'ing-ghee', qty: 1, unit: 'tsp' }],
     description: 'Mild spinach stirred into soft rice.',
-    imageUrl: mealThumb('1512622789320_697a544dc7e3'),
+    imageUrl: mealThumb('gpz67p1560458984.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -189,7 +193,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-butter', qty: 1, unit: 'tsp' },
     ],
     description: 'Creamy pumpkin soup thinned with milk.',
-    imageUrl: mealThumb('1476124365801_2d0e7b3f'),
+    imageUrl: mealThumb('usuqtp1511385394.jpg'),
     babyFavorite: true,
     favorite: false,
   },
@@ -199,7 +203,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-oats', 'ing-banana'],
     otherIngredients: [{ ingredientId: 'ing-milk', qty: 80, unit: 'ml' }],
     description: 'Warm oats mashed with ripe banana.',
-    imageUrl: mealThumb('1495214786760_5f5da7d6'),
+    imageUrl: mealThumb('sywswr1511383814.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -209,7 +213,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-sweet-potato'],
     otherIngredients: [{ ingredientId: 'ing-butter', qty: 1, unit: 'tsp' }],
     description: 'Naturally sweet mashed sweet potato.',
-    imageUrl: mealThumb('1461000181694_4e9e57aad2d7'),
+    imageUrl: mealThumb('pa03n41777540582.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -222,7 +226,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-peas', qty: 20, unit: 'g' },
     ],
     description: 'Soft chicken stew with potato, carrot and peas.',
-    imageUrl: mealThumb('1604908176998_625435ffa7a1'),
+    imageUrl: mealThumb('sypxpx1515365095.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -232,7 +236,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-yogurt', 'ing-banana'],
     otherIngredients: [{ ingredientId: 'ing-strawberry', qty: 30, unit: 'g' }],
     description: 'Plain yogurt topped with soft fruit pieces.',
-    imageUrl: mealThumb('1488477183297_38f38f574b76'),
+    imageUrl: mealThumb('vmz7gl1614350221.jpg'),
     babyFavorite: true,
     favorite: false,
   },
@@ -242,7 +246,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-egg', 'ing-rice'],
     otherIngredients: [{ ingredientId: 'ing-olive-oil', qty: 1, unit: 'tsp' }],
     description: 'Soft scrambled egg folded into rice.',
-    imageUrl: mealThumb('1482042133013_90d0a4c34835'),
+    imageUrl: mealThumb('1529446352.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -255,7 +259,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-olive-oil', qty: 1, unit: 'tsp' },
     ],
     description: 'Tiny pasta with steamed broccoli and a touch of cheese.',
-    imageUrl: mealThumb('1621996346746_5b7c1b8a'),
+    imageUrl: mealThumb('0jv5gx1661040802.jpg'),
     babyFavorite: false,
     favorite: true,
   },
@@ -265,7 +269,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-avocado', 'ing-bread'],
     otherIngredients: [],
     description: 'Mashed avocado on soft bread fingers.',
-    imageUrl: mealThumb('1523049623034_7ea7116cd8f0'),
+    imageUrl: mealThumb('1549542994.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -278,7 +282,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-tomato', qty: 20, unit: 'g' },
     ],
     description: 'Finely cooked beef mince with rice and soft veggies.',
-    imageUrl: mealThumb('1601055958741_2b4b86180165'),
+    imageUrl: mealThumb('bc8v651619789840.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -291,7 +295,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-butter', qty: 1, unit: 'tsp' },
     ],
     description: 'Fluffy cauliflower and potato mash.',
-    imageUrl: mealThumb('1510626177082_43e7c57a'),
+    imageUrl: mealThumb('1550441882.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -304,7 +308,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-carrot', qty: 20, unit: 'g' },
     ],
     description: 'Smooth chickpea mash with a hint of carrot.',
-    imageUrl: mealThumb('1596797038531_76d706fc51c4'),
+    imageUrl: mealThumb('tvtxpq1511464705.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -314,7 +318,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-pear', 'ing-oats'],
     otherIngredients: [{ ingredientId: 'ing-milk', qty: 70, unit: 'ml' }],
     description: 'Gentle oatmeal sweetened with ripe pear.',
-    imageUrl: mealThumb('1495214786760_5f5da7d6'),
+    imageUrl: mealThumb('rxvxrr1511797671.jpg'),
     babyFavorite: false,
     favorite: true,
   },
@@ -324,7 +328,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-egg', 'ing-zucchini'],
     otherIngredients: [{ ingredientId: 'ing-cheese', qty: 10, unit: 'g' }],
     description: 'Soft omelette with finely grated zucchini.',
-    imageUrl: mealThumb('1525358142104_0bb68726c0a2'),
+    imageUrl: mealThumb('hqaejl1695738653.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -334,7 +338,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-mango', 'ing-yogurt'],
     otherIngredients: [],
     description: 'Ripe mango blended into plain yogurt.',
-    imageUrl: mealThumb('1551024506_fe20f019f832'),
+    imageUrl: mealThumb('vmz7gl1614350221.jpg'),
     babyFavorite: true,
     favorite: true,
   },
@@ -344,7 +348,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-beans', 'ing-rice'],
     otherIngredients: [{ ingredientId: 'ing-ghee', qty: 1, unit: 'tsp' }],
     description: 'Chopped soft green beans mixed into rice.',
-    imageUrl: mealThumb('1516684669134_de95d0d0'),
+    imageUrl: mealThumb('j8c1d51782772399.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -357,7 +361,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
       { ingredientId: 'ing-rice', qty: 60, unit: 'g' },
     ],
     description: 'Soft tofu cubes with steamed vegetables and rice.',
-    imageUrl: mealThumb('1546069901_d5a8aa4f0d0'),
+    imageUrl: mealThumb('j9nray1765657692.jpg'),
     babyFavorite: false,
     favorite: false,
   },
@@ -367,7 +371,7 @@ const SEED_MEAL_DEFS: MealSeed[] = [
     mainIngredientIds: ['ing-semolina', 'ing-milk'],
     otherIngredients: [{ ingredientId: 'ing-butter', qty: 1, unit: 'tsp' }],
     description: 'Creamy semolina porridge for breakfast.',
-    imageUrl: mealThumb('1495214786760_5f5da7d6'),
+    imageUrl: mealThumb('sng9bm1765320170.jpg'),
     babyFavorite: true,
     favorite: false,
   },
@@ -408,4 +412,16 @@ export async function seedDatabase(database: BabyMealDB): Promise<void> {
       await database.baby.put(SEED_BABY)
     },
   )
+}
+
+/** Update CDN imageUrl fields for seeded rows without wiping user edits. */
+export async function refreshSeedImages(database: BabyMealDB): Promise<void> {
+  await database.transaction('rw', [database.ingredients, database.meals], async () => {
+    for (const ingredient of SEED_INGREDIENTS) {
+      await database.ingredients.update(ingredient.id, { imageUrl: ingredient.imageUrl })
+    }
+    for (const meal of SEED_MEALS) {
+      await database.meals.update(meal.id, { imageUrl: meal.imageUrl })
+    }
+  })
 }

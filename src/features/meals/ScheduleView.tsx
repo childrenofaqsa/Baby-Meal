@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { format } from 'date-fns'
 import { ChevronLeft } from 'lucide-react'
+import { MediaThumb } from '@/components'
 import { db, type Meal, type PlanEntry, type Slot } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 import { useSelectionStore } from '@/stores/selectionStore'
@@ -18,22 +19,34 @@ function todayIsoDate() {
   return format(new Date(), 'yyyy-MM-dd')
 }
 
-function MealThumb({ meal }: { meal: Meal }) {
+function ScheduleMealThumb({ meal }: { meal: Meal }) {
   const src = useMediaUrl(meal.imageUrl, meal.imageBlob)
   return (
-    <span className="size-12 shrink-0 overflow-hidden rounded-full bg-lilac">
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : null}
-    </span>
+    <MediaThumb
+      src={src}
+      alt={meal.name}
+      className="size-12 rounded-full bg-lilac text-primary"
+      iconClassName="size-4"
+    />
   )
 }
 
 export function ScheduleView() {
   const navigate = useNavigate()
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
+  const source = useSelectionStore((s) => s.source)
   const resetSelection = useSelectionStore((s) => s.resetSelection)
 
   const meals = useLiveQuery(() => db.meals.toArray(), [])
   const slots = useLiveQuery(() => db.slots.orderBy('order').toArray(), [])
+
+  const safeEntry = source === 'ingredients' ? '/ingredients' : '/meal'
+
+  useEffect(() => {
+    if (selectedMealIds.length === 0) {
+      void navigate(safeEntry, { replace: true })
+    }
+  }, [selectedMealIds.length, safeEntry, navigate])
 
   const selectedMeals = useMemo(() => {
     const map = new Map((meals ?? []).map((m) => [m.id, m]))
@@ -99,7 +112,7 @@ export function ScheduleView() {
       }))
       await db.planEntries.bulkPut(entries)
       resetSelection()
-      void navigate('/planar')
+      void navigate('/planar', { replace: true })
     } catch {
       setError('Could not add meals to the plan.')
     } finally {
@@ -114,7 +127,7 @@ export function ScheduleView() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void navigate(-1)}
+              onClick={() => void navigate(safeEntry, { replace: true })}
               className="rounded-full p-2 hover:bg-white/10"
               aria-label="Back"
             >
@@ -123,9 +136,25 @@ export function ScheduleView() {
             <h1 className="flex-1 pr-10 text-center text-xl font-bold">Schedule</h1>
           </div>
         </header>
-        <p className="px-4 py-12 text-center text-sm text-muted">
-          No meals selected. Go back and pick meals first.
-        </p>
+        <div className="flex flex-col items-center gap-4 px-4 py-12 text-center">
+          <p className="text-sm text-muted">No meals selected. Pick meals first.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link
+              to="/meal"
+              replace
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
+            >
+              Go to Meal
+            </Link>
+            <Link
+              to="/ingredients"
+              replace
+              className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink"
+            >
+              Go to Ingredients
+            </Link>
+          </div>
+        </div>
       </div>
     )
   }
@@ -157,7 +186,7 @@ export function ScheduleView() {
           return (
             <article key={meal.id} className="rounded-2xl bg-surface p-4 shadow-sm">
               <div className="mb-3 flex items-center gap-3">
-                <MealThumb meal={meal} />
+                <ScheduleMealThumb meal={meal} />
                 <h2 className="font-bold text-ink">{meal.name}</h2>
               </div>
 
@@ -204,7 +233,7 @@ export function ScheduleView() {
         {error ? <p className="text-sm text-danger">{error}</p> : null}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center">
+      <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex justify-center">
         <button
           type="button"
           disabled={saving}

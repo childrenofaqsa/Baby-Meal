@@ -8,7 +8,7 @@ export {
   restoreBackup,
   restoreFromFile,
 } from './backup'
-export type { BackupPayload, RestoreOptions } from './backup'
+export type { BackupPayload, RestoreOptions, RestoreResult } from './backup'
 export { SCHEMA_VERSION } from './schema'
 export type {
   AmountUnit,
@@ -26,9 +26,11 @@ export type {
 export {
   SEED_BABY,
   SEED_CATEGORIES,
+  SEED_IMAGE_VERSION,
   SEED_INGREDIENTS,
   SEED_MEALS,
   SEED_SLOTS,
+  refreshSeedImages,
   seedDatabase,
 } from './seed'
 export { seedDemoPlan } from './seedDemo'

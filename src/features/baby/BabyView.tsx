@@ -134,11 +134,21 @@ export function BabyView() {
           <ul className="flex flex-col gap-2">
             <li className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3 shadow-sm">
               <Plus className="mt-0.5 size-5 shrink-0 text-success" strokeWidth={3} />
-              <p className="text-sm text-ink">{baby?.allergies || '—'}</p>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Allergies
+                </p>
+                <p className="text-sm text-ink">{baby?.allergies || '—'}</p>
+              </div>
             </li>
             <li className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3 shadow-sm">
               <Plus className="mt-0.5 size-5 shrink-0 text-success" strokeWidth={3} />
-              <p className="text-sm text-ink">{baby?.vaccinationNotes || '—'}</p>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Vaccination notes
+                </p>
+                <p className="text-sm text-ink">{baby?.vaccinationNotes || '—'}</p>
+              </div>
             </li>
           </ul>
         </section>

@@ -15,6 +15,7 @@ export function MealsView() {
   const [formOpen, setFormOpen] = useState(false)
 
   const meals = useLiveQuery(() => db.meals.toArray(), [])
+  const isLoading = meals === undefined
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
   const toggleMeal = useSelectionStore((s) => s.toggleMeal)
   const setSource = useSelectionStore((s) => s.setSource)
@@ -103,37 +104,43 @@ export function MealsView() {
       </div>
 
       <div className="flex-1 px-4 py-4">
-        {reorderMode ? (
-          <SortableGrid
-            items={visible}
-            className="flex flex-col gap-3"
-            onReorder={(items) => void handleReorder(items)}
-            renderItem={(meal) => (
-              <MealListItem
-                meal={meal}
-                selected={selectedMealIds.includes(meal.id)}
-                onToggle={() => undefined}
-                showCheckbox={false}
-              />
-            )}
-          />
+        {isLoading ? (
+          <p className="py-10 text-center text-sm text-muted">Loading meals…</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            {visible.map((meal) => (
-              <MealListItem
-                key={meal.id}
-                meal={meal}
-                selected={selectedMealIds.includes(meal.id)}
-                onToggle={() => toggleMeal(meal.id)}
-                onToggleFavorite={() => void toggleFavorite(meal)}
+          <>
+            {reorderMode ? (
+              <SortableGrid
+                items={visible}
+                className="flex flex-col gap-3"
+                onReorder={(items) => void handleReorder(items)}
+                renderItem={(meal) => (
+                  <MealListItem
+                    meal={meal}
+                    selected={selectedMealIds.includes(meal.id)}
+                    onToggle={() => undefined}
+                    showCheckbox={false}
+                  />
+                )}
               />
-            ))}
-          </div>
-        )}
+            ) : (
+              <div className="flex flex-col gap-3">
+                {visible.map((meal) => (
+                  <MealListItem
+                    key={meal.id}
+                    meal={meal}
+                    selected={selectedMealIds.includes(meal.id)}
+                    onToggle={() => toggleMeal(meal.id)}
+                    onToggleFavorite={() => void toggleFavorite(meal)}
+                  />
+                ))}
+              </div>
+            )}
 
-        {visible.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">No meals found.</p>
-        ) : null}
+            {visible.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted">No meals found.</p>
+            ) : null}
+          </>
+        )}
       </div>
 
       {selectedCount > 0 && !reorderMode ? (

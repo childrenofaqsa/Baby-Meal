@@ -24,8 +24,8 @@ export function BackupSection() {
     setBusy(true)
     setStatus(null)
     try {
-      await restoreFromFile(file)
-      setStatus('Restore complete.')
+      const { restored } = await restoreFromFile(file)
+      if (restored) setStatus('Restore complete.')
     } catch (err) {
       setStatus(err instanceof Error ? err.message : 'Restore failed')
     } finally {

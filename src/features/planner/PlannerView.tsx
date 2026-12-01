@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
 import { format } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
 import { PageHeader } from '@/components'
@@ -62,7 +63,7 @@ export function PlannerView() {
   }, [entries, slots])
 
   return (
-    <div className="pb-6">
+    <div className="pb-24">
       <PageHeader title="Planar" icon={CalendarDays} />
       <DateStrip value={date} onChange={setDate} />
       <div className="space-y-5">
@@ -88,9 +89,25 @@ export function PlannerView() {
         </section>
 
         {entries.length === 0 ? (
-          <p className="px-6 text-center text-sm text-muted">
-            No meals planned for this day. Add meals from the Meal or Ingredients tab.
-          </p>
+          <div className="flex flex-col items-center gap-3 px-6 text-center">
+            <p className="text-sm text-muted">
+              No meals planned for this day. Add meals from the Meal or Ingredients tab.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link
+                to="/meal"
+                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
+              >
+                Go to Meal
+              </Link>
+              <Link
+                to="/ingredients"
+                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink"
+              >
+                Go to Ingredients
+              </Link>
+            </div>
+          </div>
         ) : null}
       </div>
     </div>

@@ -42,7 +42,9 @@ function GrowthLine({
     return (
       <div className="rounded-3xl bg-surface p-4 shadow-sm">
         <h3 className="text-sm font-bold text-ink">{title}</h3>
-        <p className="mt-3 text-sm text-muted">No {unit} entries yet. Log one from Events.</p>
+        <p className="mt-3 text-sm text-muted">
+          No {unit} entries yet. Log weight or height from Growth on the Tracker tab.
+        </p>
       </div>
     )
   }

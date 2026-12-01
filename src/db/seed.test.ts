@@ -22,4 +22,12 @@ describe('seed data', () => {
       )
     }
   })
+
+  it('uses TheMealDB meal thumbnail URLs with real filenames', () => {
+    for (const meal of SEED_MEALS) {
+      expect(meal.imageUrl).toMatch(
+        /^https:\/\/www\.themealdb\.com\/images\/media\/meals\/[\w.-]+\.jpg$/,
+      )
+    }
+  })
 })
