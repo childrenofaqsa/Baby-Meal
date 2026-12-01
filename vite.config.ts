@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
 
-// GitHub project Pages: set BASE_PATH=/baby-meal/ in CI. Local/dev defaults to /.
+// GitHub project Pages: set BASE_PATH from repo name in CI (case-sensitive). Local/dev defaults to /.
 const base = process.env.BASE_PATH || '/'
 
 export default defineConfig({

@@ -38,8 +38,8 @@ jobs:
       - name: Build
         run: pnpm build
         env:
-          # Project Pages URL: https://<owner>.github.io/baby-meal/
-          BASE_PATH: /baby-meal/
+          # Must match repo name casing (GitHub Pages paths are case-sensitive).
+          BASE_PATH: /${{ github.event.repository.name }}/
 
       - name: SPA fallback for GitHub Pages
         run: cp dist/index.html dist/404.html
