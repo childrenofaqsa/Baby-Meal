@@ -9,19 +9,36 @@ export {
   restoreFromFile,
 } from './backup'
 export type { BackupPayload, RestoreOptions, RestoreResult } from './backup'
-export { SCHEMA_VERSION } from './schema'
+export {
+  APP_SETTINGS_META_KEY,
+  DEFAULT_APP_SETTINGS,
+  SCHEMA_VERSION,
+  TRACKER_DAY_COUNT_OPTIONS,
+} from './schema'
 export type {
   AmountUnit,
+  AppSettings,
+  AppTabId,
   BabyProfile,
+  CareHabit,
+  CareLog,
+  CareRecurrence,
   Category,
+  FeedingEntry,
   Ingredient,
+  IngredientsZoom,
   LogEntry,
   LogType,
   Meal,
+  MealCategory,
+  MealLabel,
   MealStatus,
   OtherIngredient,
   PlanEntry,
   Slot,
+  Supplement,
+  TrackerDayCount,
+  WeekDay,
 } from './schema'
 export {
   SEED_BABY,

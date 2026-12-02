@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { StickyNote, Trash2 } from 'lucide-react'
 import { StatusChip } from '@/components'
 import type { Meal, MealStatus, PlanEntry } from '@/db'
 import { db } from '@/db'
@@ -26,9 +26,22 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
     setEditingStatus(false)
   }
 
-  const updateRemark = async (remark: string) => {
-    if (remark === entry.remark) return
-    await db.planEntries.update(entry.id, { remark })
+  const [editingNote, setEditingNote] = useState(false)
+  const [noteDraft, setNoteDraft] = useState('')
+
+  const openNote = () => {
+    if (editingNote) {
+      setEditingNote(false)
+      return
+    }
+    setNoteDraft(entry.remark ?? '')
+    setEditingNote(true)
+  }
+
+  const saveNote = async () => {
+    const remark = noteDraft.trim()
+    if (remark !== entry.remark) await db.planEntries.update(entry.id, { remark })
+    setEditingNote(false)
   }
 
   const removeEntry = async () => {
@@ -69,6 +82,22 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
               </button>
               <button
                 type="button"
+                onClick={openNote}
+                aria-expanded={editingNote}
+                aria-label={entry.remark ? 'Edit note' : 'Add note'}
+                title={entry.remark || 'Add note'}
+                className={`rounded-lg p-1.5 hover:bg-lilac-soft ${
+                  entry.remark ? 'text-primary' : 'text-muted'
+                }`}
+              >
+                <StickyNote
+                  className="size-4"
+                  fill={entry.remark ? 'currentColor' : 'none'}
+                  fillOpacity={0.2}
+                />
+              </button>
+              <button
+                type="button"
                 onClick={() => void removeEntry()}
                 aria-label={`Remove ${meal?.name ?? 'meal'} from plan`}
                 className="rounded-lg p-1.5 text-danger hover:bg-rose-50"
@@ -96,17 +125,34 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
         </div>
       ) : null}
 
-      <label className="mt-3 block">
-        <span className="mb-1 block text-xs font-medium text-muted">Remark</span>
-        <input
-          key={`${entry.id}-${entry.remark}`}
-          type="text"
-          defaultValue={entry.remark}
-          placeholder="Add a note…"
-          onBlur={(event) => void updateRemark(event.target.value.trim())}
-          className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
-        />
-      </label>
+      {editingNote ? (
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
+          <textarea
+            autoFocus
+            rows={2}
+            value={noteDraft}
+            onChange={(event) => setNoteDraft(event.target.value)}
+            placeholder="Add a note…"
+            className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setEditingNote(false)}
+              className="rounded-full px-3 py-1.5 text-sm font-semibold text-muted"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void saveNote()}
+              className="rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-white"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      ) : null}
     </article>
   )
 }

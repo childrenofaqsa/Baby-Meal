@@ -11,6 +11,8 @@ const ingredients = new Map<string, Ingredient>([
       categoryId: 'cat-protein',
       favorite: false,
       sortOrder: 0,
+      paused: false,
+      minimized: false,
     },
   ],
   [
@@ -21,6 +23,8 @@ const ingredients = new Map<string, Ingredient>([
       categoryId: 'cat-vegetables',
       favorite: false,
       sortOrder: 1,
+      paused: false,
+      minimized: false,
     },
   ],
 ])
@@ -36,6 +40,7 @@ const meals: Meal[] = [
     favorite: false,
     isCustom: false,
     sortOrder: 0,
+    labelIds: [],
   },
   {
     id: 'm2',
@@ -47,6 +52,7 @@ const meals: Meal[] = [
     favorite: false,
     isCustom: false,
     sortOrder: 1,
+    labelIds: [],
   },
 ]
 

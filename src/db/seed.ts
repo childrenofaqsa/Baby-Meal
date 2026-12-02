@@ -20,7 +20,10 @@ export const SEED_CATEGORIES: Category[] = [
   { id: 'cat-fats', name: 'Fats/Oils', order: 5 },
 ]
 
-type SeedIngredient = Omit<Ingredient, 'favorite' | 'sortOrder' | 'imageUrl'> & {
+type SeedIngredient = Omit<
+  Ingredient,
+  'favorite' | 'sortOrder' | 'imageUrl' | 'paused' | 'minimized'
+> & {
   themealdbName: string
 }
 
@@ -81,6 +84,8 @@ export const SEED_INGREDIENTS: Ingredient[] = SEED_INGREDIENT_DEFS.map((item, in
   imageUrl: ingredientImage(item.themealdbName),
   favorite: ['ing-chicken', 'ing-rice', 'ing-banana', 'ing-carrot'].includes(item.id),
   sortOrder: index,
+  paused: false,
+  minimized: false,
 }))
 
 export const SEED_SLOTS: Slot[] = [
@@ -91,7 +96,7 @@ export const SEED_SLOTS: Slot[] = [
   { id: 'slot-dinner', name: 'Dinner', defaultTime: '19:00', order: 4 },
 ]
 
-type MealSeed = Omit<Meal, 'sortOrder' | 'isCustom'>
+type MealSeed = Omit<Meal, 'sortOrder' | 'isCustom' | 'labelIds'>
 
 const SEED_MEAL_DEFS: MealSeed[] = [
   {
@@ -381,6 +386,7 @@ export const SEED_MEALS: Meal[] = SEED_MEAL_DEFS.map((meal, index) => ({
   ...meal,
   isCustom: false,
   sortOrder: index,
+  labelIds: [],
 }))
 
 export const SEED_BABY: BabyProfile = {

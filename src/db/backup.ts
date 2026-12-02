@@ -20,6 +20,8 @@ const ingredientSchema = z.object({
   imageBlob: dataUrlSchema.optional(),
   favorite: z.boolean(),
   sortOrder: z.number(),
+  paused: z.boolean().default(false),
+  minimized: z.boolean().default(false),
 })
 
 const otherIngredientSchema = z.object({
@@ -40,6 +42,21 @@ const mealSchema = z.object({
   favorite: z.boolean(),
   isCustom: z.boolean(),
   sortOrder: z.number(),
+  mealCategoryId: z.string().optional(),
+  labelIds: z.array(z.string()).default([]),
+})
+
+const mealCategorySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  order: z.number(),
+})
+
+const mealLabelSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.string(),
+  order: z.number(),
 })
 
 const slotSchema = z.object({
@@ -62,6 +79,66 @@ const planEntrySchema = z.object({
   unit: z.enum(['g', 'ml']).optional(),
   beforePhoto: dataUrlSchema.optional(),
   afterPhoto: dataUrlSchema.optional(),
+  combinedFeedingId: z.string().optional(),
+})
+
+const feedingEntrySchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  name: z.string(),
+  type: z.string().optional(),
+  amount: z.number().optional(),
+  unit: z.enum(['g', 'ml']).optional(),
+  serveAt: z.string(),
+  beforePhoto: dataUrlSchema.optional(),
+  afterPhoto: dataUrlSchema.optional(),
+  note: z.string(),
+  status: z.enum(['ready', 'served', 'discarded']),
+  servedAt: z.string().optional(),
+  isUnplanned: z.boolean(),
+  sourcePlanEntryIds: z.array(z.string()),
+})
+
+const weekDaySchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(5),
+  z.literal(6),
+])
+
+const supplementSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  amount: z.string(),
+  time: z.string(),
+  recurrence: z.enum(['daily', 'weekdays', 'weekly']),
+  weekDays: z.array(weekDaySchema).default([]),
+  icon: z.string(),
+  imageBlob: dataUrlSchema.optional(),
+  sortOrder: z.number(),
+  paused: z.boolean(),
+})
+
+const careHabitSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string(),
+  imageBlob: dataUrlSchema.optional(),
+  sortOrder: z.number(),
+  recurrence: z.enum(['daily', 'weekdays', 'weekly']),
+  weekDays: z.array(weekDaySchema).default([]),
+})
+
+const careLogSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['supplement', 'habit']),
+  itemId: z.string(),
+  date: z.string(),
+  done: z.boolean(),
+  at: z.string().optional(),
 })
 
 const logSchema = z.object({
@@ -98,8 +175,14 @@ export const backupPayloadSchema = z.object({
     categories: z.array(categorySchema),
     ingredients: z.array(ingredientSchema),
     meals: z.array(mealSchema),
+    mealCategories: z.array(mealCategorySchema).default([]),
+    mealLabels: z.array(mealLabelSchema).default([]),
     slots: z.array(slotSchema),
     planEntries: z.array(planEntrySchema),
+    feedingEntries: z.array(feedingEntrySchema).default([]),
+    supplements: z.array(supplementSchema).default([]),
+    careHabits: z.array(careHabitSchema).default([]),
+    careLogs: z.array(careLogSchema).default([]),
     logs: z.array(logSchema),
     baby: z.array(babySchema),
     meta: z.array(metaSchema),
@@ -164,17 +247,37 @@ function hydrateRecord<T extends object>(record: T, blobKeys: string[]): T {
 
 /** Build a JSON-serializable backup of every table (Blobs → data URLs). */
 export async function buildBackup(database: BabyMealDB = db): Promise<BackupPayload> {
-  const [categories, ingredients, meals, slots, planEntries, logs, baby, meta] =
-    await Promise.all([
-      database.categories.toArray(),
-      database.ingredients.toArray(),
-      database.meals.toArray(),
-      database.slots.toArray(),
-      database.planEntries.toArray(),
-      database.logs.toArray(),
-      database.baby.toArray(),
-      database.meta.toArray(),
-    ])
+  const [
+    categories,
+    ingredients,
+    meals,
+    mealCategories,
+    mealLabels,
+    slots,
+    planEntries,
+    feedingEntries,
+    supplements,
+    careHabits,
+    careLogs,
+    logs,
+    baby,
+    meta,
+  ] = await Promise.all([
+    database.categories.toArray(),
+    database.ingredients.toArray(),
+    database.meals.toArray(),
+    database.mealCategories.toArray(),
+    database.mealLabels.toArray(),
+    database.slots.toArray(),
+    database.planEntries.toArray(),
+    database.feedingEntries.toArray(),
+    database.supplements.toArray(),
+    database.careHabits.toArray(),
+    database.careLogs.toArray(),
+    database.logs.toArray(),
+    database.baby.toArray(),
+    database.meta.toArray(),
+  ])
 
   return {
     app: BACKUP_APP_ID,
@@ -186,10 +289,22 @@ export async function buildBackup(database: BabyMealDB = db): Promise<BackupPayl
         ingredients.map((row) => serializeRecord(row, ['imageBlob'])),
       ),
       meals: await Promise.all(meals.map((row) => serializeRecord(row, ['imageBlob']))),
+      mealCategories,
+      mealLabels,
       slots,
       planEntries: await Promise.all(
         planEntries.map((row) => serializeRecord(row, ['beforePhoto', 'afterPhoto'])),
       ),
+      feedingEntries: await Promise.all(
+        feedingEntries.map((row) => serializeRecord(row, ['beforePhoto', 'afterPhoto'])),
+      ),
+      supplements: await Promise.all(
+        supplements.map((row) => serializeRecord(row, ['imageBlob'])),
+      ),
+      careHabits: await Promise.all(
+        careHabits.map((row) => serializeRecord(row, ['imageBlob'])),
+      ),
+      careLogs,
       logs,
       baby: await Promise.all(baby.map((row) => serializeRecord(row, ['photoBlob']))),
       meta,
@@ -238,6 +353,15 @@ export async function restoreBackup(
   const planEntries = tables.planEntries.map((row) =>
     hydrateRecord(row, ['beforePhoto', 'afterPhoto']),
   )
+  const feedingEntries = (tables.feedingEntries ?? []).map((row) =>
+    hydrateRecord(row, ['beforePhoto', 'afterPhoto']),
+  )
+  const supplements = (tables.supplements ?? []).map((row) =>
+    hydrateRecord(row, ['imageBlob']),
+  )
+  const careHabits = (tables.careHabits ?? []).map((row) =>
+    hydrateRecord(row, ['imageBlob']),
+  )
   const baby = tables.baby.map((row) => hydrateRecord(row, ['photoBlob']))
 
   await database.transaction(
@@ -246,8 +370,14 @@ export async function restoreBackup(
       database.categories,
       database.ingredients,
       database.meals,
+      database.mealCategories,
+      database.mealLabels,
       database.slots,
       database.planEntries,
+      database.feedingEntries,
+      database.supplements,
+      database.careHabits,
+      database.careLogs,
       database.logs,
       database.baby,
       database.meta,
@@ -257,8 +387,14 @@ export async function restoreBackup(
         database.categories.clear(),
         database.ingredients.clear(),
         database.meals.clear(),
+        database.mealCategories.clear(),
+        database.mealLabels.clear(),
         database.slots.clear(),
         database.planEntries.clear(),
+        database.feedingEntries.clear(),
+        database.supplements.clear(),
+        database.careHabits.clear(),
+        database.careLogs.clear(),
         database.logs.clear(),
         database.baby.clear(),
         database.meta.clear(),
@@ -267,8 +403,14 @@ export async function restoreBackup(
         database.categories.bulkPut(tables.categories),
         database.ingredients.bulkPut(ingredients as never),
         database.meals.bulkPut(meals as never),
+        database.mealCategories.bulkPut(tables.mealCategories ?? []),
+        database.mealLabels.bulkPut(tables.mealLabels ?? []),
         database.slots.bulkPut(tables.slots),
         database.planEntries.bulkPut(planEntries as never),
+        database.feedingEntries.bulkPut(feedingEntries as never),
+        database.supplements.bulkPut(supplements as never),
+        database.careHabits.bulkPut(careHabits as never),
+        database.careLogs.bulkPut(tables.careLogs ?? []),
         database.logs.bulkPut(tables.logs),
         database.baby.bulkPut(baby as never),
         database.meta.bulkPut(tables.meta),

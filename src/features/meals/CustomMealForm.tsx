@@ -1,18 +1,49 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { PhotoPicker, Sheet } from '@/components'
-import { db, type OtherIngredient } from '@/db'
+import { db, type Meal, type OtherIngredient } from '@/db'
 import { compressImage } from '@/lib/imageCompress'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
 interface CustomMealFormProps {
   open: boolean
   onClose: () => void
+  mealId?: string | null
 }
 
-function CustomMealFormFields({ onClose }: { onClose: () => void }) {
+const LABEL_COLORS = ['#8a2be2', '#0ea5e9', '#22c55e', '#f59e0b', '#ef4444', '#ec4899']
+
+export function CustomMealForm({ open, onClose, mealId = null }: CustomMealFormProps) {
+  return (
+    <Sheet
+      open={open}
+      title={mealId ? 'Edit meal' : 'Custom meal'}
+      onClose={onClose}
+    >
+      {open ? (
+        <CustomMealFormFields key={mealId ?? 'new'} mealId={mealId} onClose={onClose} />
+      ) : null}
+    </Sheet>
+  )
+}
+
+function CustomMealFormFields({
+  mealId,
+  onClose,
+}: {
+  mealId: string | null
+  onClose: () => void
+}) {
   const ingredients = useLiveQuery(() => db.ingredients.orderBy('name').toArray(), [])
+  const mealCategories =
+    useLiveQuery(() => db.mealCategories.orderBy('order').toArray(), []) ?? []
+  const mealLabels = useLiveQuery(() => db.mealLabels.orderBy('order').toArray(), []) ?? []
+  const existingMeal = useLiveQuery(
+    () => (mealId ? db.meals.get(mealId) : undefined),
+    [mealId],
+  )
+
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [mainIds, setMainIds] = useState<string[]>([])
@@ -20,11 +51,37 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
   const [babyFavorite, setBabyFavorite] = useState(false)
   const [favorite, setFavorite] = useState(false)
   const [imageBlob, setImageBlob] = useState<Blob | undefined>()
+  const [mealCategoryId, setMealCategoryId] = useState<string>('')
+  const [labelIds, setLabelIds] = useState<string[]>([])
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [newLabelName, setNewLabelName] = useState('')
+  const [hydrated, setHydrated] = useState(!mealId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    if (!mealId) {
+      setHydrated(true)
+      return
+    }
+    if (!existingMeal) return
+    setName(existingMeal.name)
+    setDescription(existingMeal.description)
+    setMainIds(existingMeal.mainIngredientIds)
+    setOtherRows(existingMeal.otherIngredients)
+    setBabyFavorite(existingMeal.babyFavorite)
+    setFavorite(existingMeal.favorite)
+    setImageBlob(existingMeal.imageBlob)
+    setMealCategoryId(existingMeal.mealCategoryId ?? '')
+    setLabelIds(existingMeal.labelIds ?? [])
+    setHydrated(true)
+  }, [mealId, existingMeal])
+
   const ingredientOptions = useMemo(() => ingredients ?? [], [ingredients])
-  const previewUrl = useMediaUrl(undefined, imageBlob)
+  const previewUrl = useMediaUrl(
+    hydrated ? (imageBlob ? undefined : existingMeal?.imageUrl) : undefined,
+    imageBlob,
+  )
 
   const otherSelectable = useMemo(
     () => ingredientOptions.filter((i) => !mainIds.includes(i.id)),
@@ -36,6 +93,12 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     )
     setOtherRows((prev) => prev.filter((row) => row.ingredientId !== id))
+  }
+
+  const toggleLabel = (id: string) => {
+    setLabelIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    )
   }
 
   const addOther = () => {
@@ -63,6 +126,27 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const addCategory = async () => {
+    const trimmed = newCategoryName.trim()
+    if (!trimmed) return
+    const id = crypto.randomUUID()
+    const maxOrder = mealCategories.reduce((max, c) => Math.max(max, c.order), -1)
+    await db.mealCategories.put({ id, name: trimmed, order: maxOrder + 1 })
+    setMealCategoryId(id)
+    setNewCategoryName('')
+  }
+
+  const addLabel = async () => {
+    const trimmed = newLabelName.trim()
+    if (!trimmed) return
+    const id = crypto.randomUUID()
+    const maxOrder = mealLabels.reduce((max, c) => Math.max(max, c.order), -1)
+    const color = LABEL_COLORS[mealLabels.length % LABEL_COLORS.length]
+    await db.mealLabels.put({ id, name: trimmed, color, order: maxOrder + 1 })
+    setLabelIds((prev) => [...prev, id])
+    setNewLabelName('')
+  }
+
   const handleSave = async () => {
     const trimmed = name.trim()
     if (!trimmed) {
@@ -84,10 +168,7 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
     setSaving(true)
     setError(null)
     try {
-      const existing = await db.meals.toArray()
-      const maxOrder = existing.reduce((max, m) => Math.max(max, m.sortOrder), -1)
-      await db.meals.put({
-        id: crypto.randomUUID(),
+      const payload: Omit<Meal, 'id'> & { id?: string } = {
         name: trimmed,
         mainIngredientIds: mainIds,
         otherIngredients: otherRows.filter((row) => row.ingredientId),
@@ -95,15 +176,35 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
         imageBlob,
         babyFavorite,
         favorite,
-        isCustom: true,
-        sortOrder: maxOrder + 1,
-      })
+        isCustom: existingMeal?.isCustom ?? true,
+        sortOrder: existingMeal?.sortOrder ?? 0,
+        mealCategoryId: mealCategoryId || undefined,
+        labelIds,
+        imageUrl: imageBlob ? undefined : existingMeal?.imageUrl,
+      }
+
+      if (mealId && existingMeal) {
+        await db.meals.update(mealId, payload)
+      } else {
+        const existing = await db.meals.toArray()
+        const maxOrder = existing.reduce((max, m) => Math.max(max, m.sortOrder), -1)
+        await db.meals.put({
+          id: crypto.randomUUID(),
+          ...payload,
+          isCustom: true,
+          sortOrder: maxOrder + 1,
+        })
+      }
       onClose()
     } catch {
       setError('Could not save meal.')
     } finally {
       setSaving(false)
     }
+  }
+
+  if (mealId && !hydrated) {
+    return <p className="py-6 text-center text-sm text-muted">Loading meal…</p>
   }
 
   return (
@@ -117,6 +218,77 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
           placeholder="e.g. Soft chicken mash"
         />
       </label>
+
+      <div className="space-y-2">
+        <span className="text-sm font-medium text-ink">Category</span>
+        <select
+          value={mealCategoryId}
+          onChange={(e) => setMealCategoryId(e.target.value)}
+          className="w-full rounded-2xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
+        >
+          <option value="">None</option>
+          {mealCategories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {cat.name}
+            </option>
+          ))}
+        </select>
+        <div className="flex gap-2">
+          <input
+            value={newCategoryName}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            placeholder="New custom category"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={() => void addCategory()}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
+          >
+            <Plus className="size-3.5" />
+            Add
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <span className="text-sm font-medium text-ink">Labels</span>
+        <div className="flex flex-wrap gap-2">
+          {mealLabels.map((label) => {
+            const active = labelIds.includes(label.id)
+            return (
+              <button
+                key={label.id}
+                type="button"
+                onClick={() => toggleLabel(label.id)}
+                className={[
+                  'rounded-full px-3 py-1 text-xs font-semibold',
+                  active ? 'text-white' : 'border border-border bg-surface text-ink',
+                ].join(' ')}
+                style={active ? { backgroundColor: label.color } : undefined}
+              >
+                {label.name}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex gap-2">
+          <input
+            value={newLabelName}
+            onChange={(e) => setNewLabelName(e.target.value)}
+            placeholder="New label"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={() => void addLabel()}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+          >
+            <Plus className="size-3.5" />
+            Label
+          </button>
+        </div>
+      </div>
 
       <div className="space-y-2">
         <span className="text-sm font-medium text-ink">Main ingredients</span>
@@ -141,10 +313,6 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
               )
             })}
           </div>
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
-            aria-hidden
-          />
         </div>
       </div>
 
@@ -268,22 +436,5 @@ function CustomMealFormFields({ onClose }: { onClose: () => void }) {
         {saving ? 'Saving…' : 'Save meal'}
       </button>
     </div>
-  )
-}
-
-export function CustomMealForm({ open, onClose }: CustomMealFormProps) {
-  const [formKey, setFormKey] = useState(0)
-
-  return (
-    <Sheet
-      open={open}
-      title="Custom meal"
-      onClose={() => {
-        setFormKey((k) => k + 1)
-        onClose()
-      }}
-    >
-      {open ? <CustomMealFormFields key={formKey} onClose={onClose} /> : null}
-    </Sheet>
   )
 }

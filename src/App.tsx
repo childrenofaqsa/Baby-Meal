@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '@/components'
 import { initDb, seedDemoPlan } from '@/db'
+import { migrateTrackerDayCountSetting } from '@/lib/appSettings'
 import {
   BabyPage,
+  CarePage,
   FeedingPage,
   IngredientsPage,
   MealPage,
@@ -22,6 +24,7 @@ export default function App() {
     let cancelled = false
     initDb()
       .then(async () => {
+        await migrateTrackerDayCountSetting()
         const params = new URLSearchParams(window.location.search)
         if (params.has('demo')) {
           await seedDemoPlan()
@@ -68,6 +71,7 @@ export default function App() {
           <Route path="meal" element={<MealPage />} />
           <Route path="planar" element={<PlanarPage />} />
           <Route path="feeding" element={<FeedingPage />} />
+          <Route path="care" element={<CarePage />} />
           <Route path="tracker" element={<TrackerPage />} />
           <Route path="baby" element={<BabyPage />} />
           <Route path="settings" element={<SettingsPage />} />

@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { format } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
-import { PageHeader } from '@/components'
+import { AppTabHeader } from '@/components'
 import { db } from '@/db'
+import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { aggregateIngredients } from '@/lib/aggregateIngredients'
 import { nutritionCoverage } from '@/lib/nutritionCoverage'
 import { DateStrip } from './DateStrip'
@@ -13,7 +14,17 @@ import { NutritionChecklist } from './NutritionChecklist'
 import { SlotSection } from './SlotSection'
 
 export function PlannerView() {
+  const settings = useAppSettings()
   const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [query, setQuery] = useState('')
+  const [forceOpen, setForceOpen] = useState(false)
+
+  useEffect(() => {
+    if (settings.customizeTab === 'planar') {
+      setForceOpen(true)
+      void clearCustomizeTab()
+    }
+  }, [settings.customizeTab])
 
   const slots = useLiveQuery(() => db.slots.orderBy('order').toArray(), []) ?? []
   const categories =
@@ -62,20 +73,46 @@ export function PlannerView() {
     return map
   }, [entries, slots])
 
+  const q = query.trim().toLowerCase()
+
+  const visibleSlots = useMemo(() => {
+    const view = slots
+      .map((slot) => {
+        const all = entriesBySlot.get(slot.id) ?? []
+        const list = q
+          ? all.filter((e) => mealsById.get(e.mealId)?.name.toLowerCase().includes(q))
+          : all
+        const complete =
+          all.length > 0 &&
+          all.every((e) => e.status === 'fed' || e.status === 'discarded')
+        return { slot, list, complete }
+      })
+      .filter((item) => !q || item.list.length > 0)
+    if (!settings.moveCompletedTimescopesBelow) return view
+    return [...view.filter((v) => !v.complete), ...view.filter((v) => v.complete)]
+  }, [slots, entriesBySlot, q, mealsById, settings.moveCompletedTimescopesBelow])
+
   return (
     <div className="pb-24">
-      <PageHeader title="Planar" icon={CalendarDays} />
+      <AppTabHeader
+        title="Planar"
+        icon={CalendarDays}
+        searchQuery={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search meals today"
+      />
       <DateStrip value={date} onChange={setDate} />
       <div className="space-y-5">
         <NutritionChecklist coverage={coverage} />
 
-        {slots.map((slot) => (
+        {visibleSlots.map(({ slot, list }) => (
           <SlotSection
             key={slot.id}
             slot={slot}
-            entries={entriesBySlot.get(slot.id) ?? []}
+            entries={list}
             mealsById={mealsById}
             ingredientsById={ingredientsById}
+            forceOpen={forceOpen}
           />
         ))}
 

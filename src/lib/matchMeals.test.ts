@@ -10,6 +10,7 @@ function meal(partial: Partial<Meal> & Pick<Meal, 'id' | 'name' | 'mainIngredien
     favorite: false,
     isCustom: false,
     sortOrder: 0,
+    labelIds: [],
     ...partial,
   }
 }

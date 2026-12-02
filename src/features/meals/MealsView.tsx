@@ -1,20 +1,34 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
-import { Plus, Search } from 'lucide-react'
-import { PageHeader, SortableGrid } from '@/components'
+import { GripVertical, Plus } from 'lucide-react'
+import { AppTabHeader, SortableGrid } from '@/components'
 import { db, type Meal } from '@/db'
+import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { useSelectionStore } from '@/stores/selectionStore'
 import { CustomMealForm } from './CustomMealForm'
 import { MealListItem } from './MealListItem'
 
 export function MealsView() {
   const navigate = useNavigate()
+  const settings = useAppSettings()
   const [query, setQuery] = useState('')
   const [reorderMode, setReorderMode] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
+  const [editingMealId, setEditingMealId] = useState<string | null>(null)
+  const [categoryFilter, setCategoryFilter] = useState<string | 'all'>('all')
+
+  useEffect(() => {
+    if (settings.customizeTab === 'meal') {
+      setReorderMode(true)
+      void clearCustomizeTab()
+    }
+  }, [settings.customizeTab])
 
   const meals = useLiveQuery(() => db.meals.toArray(), [])
+  const mealCategories =
+    useLiveQuery(() => db.mealCategories.orderBy('order').toArray(), []) ?? []
+  const mealLabels = useLiveQuery(() => db.mealLabels.orderBy('order').toArray(), []) ?? []
   const isLoading = meals === undefined
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
   const toggleMeal = useSelectionStore((s) => s.toggleMeal)
@@ -30,13 +44,14 @@ export function MealsView() {
       return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
     })
     const q = query.trim().toLowerCase()
-    if (!q) return list
-    return list.filter(
-      (meal) =>
-        meal.name.toLowerCase().includes(q) ||
-        meal.description.toLowerCase().includes(q),
-    )
-  }, [meals, query, reorderMode])
+    return list.filter((meal) => {
+      if (categoryFilter !== 'all' && meal.mealCategoryId !== categoryFilter) return false
+      if (!q) return true
+      return (
+        meal.name.toLowerCase().includes(q) || meal.description.toLowerCase().includes(q)
+      )
+    })
+  }, [meals, query, reorderMode, categoryFilter])
 
   const selectedCount = selectedMealIds.length
 
@@ -62,46 +77,81 @@ export function MealsView() {
     void navigate('/schedule')
   }
 
+  const labelsById = useMemo(
+    () => new Map(mealLabels.map((label) => [label.id, label])),
+    [mealLabels],
+  )
+
   return (
     <div className="relative flex min-h-full flex-col pb-24">
-      <PageHeader
+      <AppTabHeader
         title="Meal"
-        actions={
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setReorderMode((v) => !v)}
-              className={[
-                'rounded-full px-3 py-1.5 text-xs font-semibold',
-                reorderMode ? 'bg-white text-primary' : 'bg-white/15 text-white',
-              ].join(' ')}
-            >
-              {reorderMode ? 'Done' : 'Reorder'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormOpen(true)}
-              className="rounded-full bg-white/15 p-2 text-white"
-              aria-label="Add custom meal"
-            >
-              <Plus className="size-5" />
-            </button>
-          </div>
-        }
+        searchQuery={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search meals"
       />
 
-      <div className="px-4 pt-3">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search meals"
-            className="w-full rounded-2xl border border-border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink outline-none focus:border-primary"
-          />
-        </label>
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            setEditingMealId(null)
+            setFormOpen(true)
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
+        >
+          <Plus className="size-4" />
+          Add meal
+        </button>
+        {reorderMode ? (
+          <button
+            type="button"
+            onClick={() => setReorderMode(false)}
+            className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+          >
+            Done reordering
+          </button>
+        ) : null}
       </div>
+
+      {mealCategories.length > 0 ? (
+        <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter('all')}
+            className={[
+              'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold',
+              categoryFilter === 'all'
+                ? 'bg-primary text-white'
+                : 'border border-border bg-surface text-ink',
+            ].join(' ')}
+          >
+            All
+          </button>
+          {mealCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setCategoryFilter(cat.id)}
+              className={[
+                'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold',
+                categoryFilter === cat.id
+                  ? 'bg-primary text-white'
+                  : 'border border-border bg-surface text-ink',
+              ].join(' ')}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {reorderMode ? (
+        <p className="flex items-center gap-1.5 px-4 pt-3 text-xs text-muted">
+          <GripVertical className="size-3.5" />
+          Drag meals to change order
+        </p>
+      ) : null}
 
       <div className="flex-1 px-4 py-4">
         {isLoading ? (
@@ -119,6 +169,9 @@ export function MealsView() {
                     selected={selectedMealIds.includes(meal.id)}
                     onToggle={() => undefined}
                     showCheckbox={false}
+                    labels={meal.labelIds
+                      .map((id) => labelsById.get(id))
+                      .filter((label): label is NonNullable<typeof label> => Boolean(label))}
                   />
                 )}
               />
@@ -131,6 +184,13 @@ export function MealsView() {
                     selected={selectedMealIds.includes(meal.id)}
                     onToggle={() => toggleMeal(meal.id)}
                     onToggleFavorite={() => void toggleFavorite(meal)}
+                    onEditName={() => {
+                      setEditingMealId(meal.id)
+                      setFormOpen(true)
+                    }}
+                    labels={meal.labelIds
+                      .map((id) => labelsById.get(id))
+                      .filter((label): label is NonNullable<typeof label> => Boolean(label))}
                   />
                 ))}
               </div>
@@ -155,7 +215,14 @@ export function MealsView() {
         </div>
       ) : null}
 
-      <CustomMealForm open={formOpen} onClose={() => setFormOpen(false)} />
+      <CustomMealForm
+        open={formOpen}
+        mealId={editingMealId}
+        onClose={() => {
+          setFormOpen(false)
+          setEditingMealId(null)
+        }}
+      />
     </div>
   )
 }

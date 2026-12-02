@@ -1,4 +1,5 @@
 export { AppShell } from './AppShell'
+export { AppTabHeader } from './AppTabHeader'
 export { BottomNav } from './BottomNav'
 export { MediaThumb } from './MediaThumb'
 export { PageHeader } from './PageHeader'

@@ -45,6 +45,8 @@ describe('backup round-trip', () => {
           categoryId: 'cat-protein',
           favorite: true,
           sortOrder: 0,
+          paused: false,
+          minimized: false,
           imageBlob: new Blob([new Uint8Array([9, 8, 7])], { type: 'image/png' }),
         })
         await database.meals.put({
@@ -57,6 +59,7 @@ describe('backup round-trip', () => {
           favorite: true,
           isCustom: true,
           sortOrder: 0,
+          labelIds: [],
           imageBlob: new Blob([new Uint8Array([5, 5])], { type: 'image/webp' }),
         })
         await database.planEntries.put({

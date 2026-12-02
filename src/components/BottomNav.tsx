@@ -1,20 +1,21 @@
 import { NavLink } from 'react-router'
 import {
-  Baby,
   CalendarDays,
   Carrot,
   ChartColumn,
+  HeartHandshake,
   Soup,
   UtensilsCrossed,
 } from 'lucide-react'
 
+/** Lower tabs only. My Baby lives in the upper header. Tracker is last. */
 const TABS = [
   { to: '/ingredients', label: 'Ingredients', icon: Carrot },
   { to: '/meal', label: 'Meal', icon: UtensilsCrossed },
   { to: '/planar', label: 'Planar', icon: CalendarDays },
   { to: '/feeding', label: 'Feeding', icon: Soup },
+  { to: '/care', label: 'Care', icon: HeartHandshake },
   { to: '/tracker', label: 'Tracker', icon: ChartColumn },
-  { to: '/baby', label: 'My Baby', icon: Baby },
 ] as const
 
 export function BottomNav() {

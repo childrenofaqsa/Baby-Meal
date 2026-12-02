@@ -1,19 +1,36 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
-import { GripVertical, Search } from 'lucide-react'
-import { PageHeader, SortableGrid } from '@/components'
+import { GripVertical, Plus } from 'lucide-react'
+import { AppTabHeader, SortableGrid } from '@/components'
 import { db, type Ingredient } from '@/db'
+import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { useSelectionStore } from '@/stores/selectionStore'
 import { CategoryChips } from './CategoryChips'
 import { IngredientCard } from './IngredientCard'
+import { IngredientForm } from './IngredientForm'
+
+const ZOOM_COLS: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'grid-cols-4',
+  md: 'grid-cols-3',
+  lg: 'grid-cols-2',
+}
 
 export function IngredientsView() {
   const navigate = useNavigate()
-  const searchRef = useRef<HTMLInputElement>(null)
+  const settings = useAppSettings()
   const [categoryId, setCategoryId] = useState<string | 'all'>('all')
   const [reorderMode, setReorderMode] = useState(false)
   const [query, setQuery] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Ingredient | null>(null)
+
+  useEffect(() => {
+    if (settings.customizeTab === 'ingredients') {
+      setReorderMode(true)
+      void clearCustomizeTab()
+    }
+  }, [settings.customizeTab])
 
   const categories = useLiveQuery(
     () => db.categories.orderBy('order').toArray(),
@@ -28,6 +45,7 @@ export function IngredientsView() {
   const clearMeals = useSelectionStore((s) => s.clearMeals)
 
   const sortedCategories = useMemo(() => categories ?? [], [categories])
+  const gridClass = `grid ${ZOOM_COLS[settings.ingredientsZoom]} gap-3`
 
   const visible = useMemo(() => {
     const list = [...(ingredients ?? [])]
@@ -38,11 +56,12 @@ export function IngredientsView() {
 
     const q = query.trim().toLowerCase()
     return list.filter((item) => {
+      if (!settings.showPausedItems && item.paused) return false
       if (categoryId !== 'all' && item.categoryId !== categoryId) return false
       if (q && !item.name.toLowerCase().includes(q)) return false
       return true
     })
-  }, [ingredients, categoryId, query, reorderMode])
+  }, [ingredients, categoryId, query, reorderMode, settings.showPausedItems])
 
   const grouped = useMemo(() => {
     if (categoryId !== 'all' || reorderMode) return null
@@ -69,7 +88,6 @@ export function IngredientsView() {
   }
 
   const handleReorder = async (items: Ingredient[]) => {
-    // When filtering, merge reordered visible slice back into full sort space.
     const all = [...(ingredients ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)
     const visibleIds = new Set(items.map((i) => i.id))
     const others = all.filter((i) => !visibleIds.has(i.id))
@@ -89,44 +107,34 @@ export function IngredientsView() {
 
   return (
     <div className="relative flex min-h-full flex-col pb-24">
-      <PageHeader
+      <AppTabHeader
         title="Ingredients"
-        actions={
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setReorderMode((v) => !v)}
-              className={[
-                'rounded-full px-3 py-1.5 text-xs font-semibold',
-                reorderMode ? 'bg-white text-primary' : 'bg-white/15 text-white',
-              ].join(' ')}
-            >
-              {reorderMode ? 'Done' : 'Reorder'}
-            </button>
-            <button
-              type="button"
-              onClick={() => searchRef.current?.focus()}
-              className="rounded-full bg-white/15 p-2 text-white"
-              aria-label="Search ingredients"
-            >
-              <Search className="size-4" />
-            </button>
-          </div>
-        }
+        searchQuery={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search ingredients"
       />
 
-      <div className="px-4 pt-3">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search ingredients"
-            className="w-full rounded-2xl border border-border bg-surface py-2.5 pl-9 pr-3 text-sm text-ink outline-none focus:border-primary"
-          />
-        </label>
+      <div className="flex items-center justify-between gap-2 px-4 pt-3">
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null)
+            setFormOpen(true)
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-white"
+        >
+          <Plus className="size-4" />
+          Add ingredient
+        </button>
+        {reorderMode ? (
+          <button
+            type="button"
+            onClick={() => setReorderMode(false)}
+            className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+          >
+            Done reordering
+          </button>
+        ) : null}
       </div>
 
       <CategoryChips
@@ -154,7 +162,7 @@ export function IngredientsView() {
               grouped.map(({ category, items }) => (
                 <section key={category.id}>
                   <h2 className="mb-2 text-sm font-bold text-ink">{category.name}</h2>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className={gridClass}>
                     {items.map((ingredient) => (
                       <IngredientCard
                         key={ingredient.id}
@@ -163,6 +171,10 @@ export function IngredientsView() {
                         reorderMode={false}
                         onToggleSelect={() => toggleIngredient(ingredient.id)}
                         onToggleFavorite={() => void toggleFavorite(ingredient)}
+                        onEdit={() => {
+                          setEditing(ingredient)
+                          setFormOpen(true)
+                        }}
                       />
                     ))}
                   </div>
@@ -171,6 +183,7 @@ export function IngredientsView() {
             ) : (
               <SortableGrid
                 items={visible}
+                className={gridClass}
                 disabled={!reorderMode}
                 onReorder={(items) => void handleReorder(items)}
                 renderItem={(ingredient) => (
@@ -180,6 +193,10 @@ export function IngredientsView() {
                     reorderMode={reorderMode}
                     onToggleSelect={() => toggleIngredient(ingredient.id)}
                     onToggleFavorite={() => void toggleFavorite(ingredient)}
+                    onEdit={() => {
+                      setEditing(ingredient)
+                      setFormOpen(true)
+                    }}
                   />
                 )}
               />
@@ -203,6 +220,15 @@ export function IngredientsView() {
           </button>
         </div>
       ) : null}
+
+      <IngredientForm
+        open={formOpen}
+        ingredient={editing}
+        onClose={() => {
+          setFormOpen(false)
+          setEditing(null)
+        }}
+      />
     </div>
   )
 }

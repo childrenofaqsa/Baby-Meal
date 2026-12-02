@@ -1,4 +1,5 @@
 export { BabyPage } from './BabyPage'
+export { CarePage } from './CarePage'
 export { FeedingPage } from './FeedingPage'
 export { IngredientsPage } from './IngredientsPage'
 export { MealPage } from './MealPage'

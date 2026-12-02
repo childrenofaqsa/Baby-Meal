@@ -1,6 +1,6 @@
 import { Baby, Check, Heart } from 'lucide-react'
 import { MediaThumb } from '@/components'
-import type { Meal } from '@/db'
+import type { Meal, MealLabel } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
 interface MealListItemProps {
@@ -8,7 +8,9 @@ interface MealListItemProps {
   selected: boolean
   onToggle: () => void
   onToggleFavorite?: () => void
+  onEditName?: () => void
   showCheckbox?: boolean
+  labels?: MealLabel[]
 }
 
 export function MealListItem({
@@ -16,7 +18,9 @@ export function MealListItem({
   selected,
   onToggle,
   onToggleFavorite,
+  onEditName,
   showCheckbox = true,
+  labels = [],
 }: MealListItemProps) {
   const src = useMediaUrl(meal.imageUrl, meal.imageBlob)
 
@@ -39,16 +43,20 @@ export function MealListItem({
         </button>
       ) : null}
 
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-      >
-        <MediaThumb src={src} className="size-14 rounded-full bg-lilac text-primary" />
+      <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button type="button" onClick={onToggle} className="shrink-0">
+          <MediaThumb src={src} className="size-14 rounded-full bg-lilac text-primary" />
+        </button>
 
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-bold text-ink">{meal.name}</span>
-          <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+          <button
+            type="button"
+            onClick={() => (onEditName ? onEditName() : onToggle())}
+            className="block w-full truncate text-left text-base font-bold text-ink hover:text-primary"
+          >
+            {meal.name}
+          </button>
+          <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
             {meal.babyFavorite ? (
               <span className="inline-flex items-center gap-0.5 text-primary">
                 <Baby className="size-3.5" />
@@ -56,9 +64,18 @@ export function MealListItem({
               </span>
             ) : null}
             {meal.isCustom ? <span>Custom</span> : null}
+            {labels.map((label) => (
+              <span
+                key={label.id}
+                className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                style={{ backgroundColor: label.color }}
+              >
+                {label.name}
+              </span>
+            ))}
           </span>
         </span>
-      </button>
+      </div>
 
       {onToggleFavorite ? (
         <button
