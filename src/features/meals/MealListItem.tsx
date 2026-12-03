@@ -1,6 +1,6 @@
-import { Baby, Check, Heart } from 'lucide-react'
+import { Baby, Check, Heart, Pause } from 'lucide-react'
 import { MediaThumb } from '@/components'
-import type { Meal, MealLabel } from '@/db'
+import type { Meal, MealLabel, Nutrient } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
 interface MealListItemProps {
@@ -11,6 +11,7 @@ interface MealListItemProps {
   onEditName?: () => void
   showCheckbox?: boolean
   labels?: MealLabel[]
+  nutrients?: Nutrient[]
 }
 
 export function MealListItem({
@@ -21,11 +22,18 @@ export function MealListItem({
   onEditName,
   showCheckbox = true,
   labels = [],
+  nutrients = [],
 }: MealListItemProps) {
   const src = useMediaUrl(meal.imageUrl, meal.imageBlob)
+  const paused = meal.paused ?? false
 
   return (
-    <div className="flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-sm">
+    <div
+      className={[
+        'flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-3 shadow-sm',
+        paused ? 'opacity-70' : '',
+      ].join(' ')}
+    >
       {showCheckbox ? (
         <button
           type="button"
@@ -44,25 +52,27 @@ export function MealListItem({
       ) : null}
 
       <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <button type="button" onClick={onToggle} className="shrink-0">
+        <button type="button" onClick={onToggle} className="relative shrink-0">
           <MediaThumb src={src} className="size-14 rounded-full bg-lilac text-primary" />
+          {paused ? (
+            <span className="absolute -left-0.5 -top-0.5 rounded-full bg-surface p-0.5 text-muted shadow-sm">
+              <Pause className="size-3" aria-label="Paused" />
+            </span>
+          ) : null}
         </button>
 
         <span className="min-w-0 flex-1">
           <button
             type="button"
             onClick={() => (onEditName ? onEditName() : onToggle())}
-            className="block w-full truncate text-left text-base font-bold text-ink hover:text-primary"
+            className="flex w-full items-center gap-1 truncate text-left text-base font-bold text-ink hover:text-primary"
           >
             {meal.name}
+            {meal.babyFavorite ? (
+              <Baby className="size-3.5 shrink-0 text-primary" aria-label="Baby favorite" />
+            ) : null}
           </button>
           <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-            {meal.babyFavorite ? (
-              <span className="inline-flex items-center gap-0.5 text-primary">
-                <Baby className="size-3.5" />
-                Baby fav
-              </span>
-            ) : null}
             {meal.isCustom ? <span>Custom</span> : null}
             {labels.map((label) => (
               <span
@@ -71,6 +81,14 @@ export function MealListItem({
                 style={{ backgroundColor: label.color }}
               >
                 {label.name}
+              </span>
+            ))}
+            {nutrients.map((nutrient) => (
+              <span
+                key={nutrient.id}
+                className="rounded-full border border-border bg-lilac-soft px-2 py-0.5 text-[10px] font-semibold text-ink"
+              >
+                {nutrient.name}
               </span>
             ))}
           </span>

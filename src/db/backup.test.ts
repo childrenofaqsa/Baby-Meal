@@ -47,6 +47,7 @@ describe('backup round-trip', () => {
           sortOrder: 0,
           paused: false,
           minimized: false,
+          nutrientIds: ['nut-protein'],
           imageBlob: new Blob([new Uint8Array([9, 8, 7])], { type: 'image/png' }),
         })
         await database.meals.put({
@@ -60,6 +61,7 @@ describe('backup round-trip', () => {
           isCustom: true,
           sortOrder: 0,
           labelIds: [],
+          paused: false,
           imageBlob: new Blob([new Uint8Array([5, 5])], { type: 'image/webp' }),
         })
         await database.planEntries.put({
@@ -166,5 +168,31 @@ describe('backup round-trip', () => {
     const result = await restoreBackup(payload, { database, confirm: () => false })
     expect(result).toEqual({ restored: false })
     expect(await database.ingredients.count()).toBe(1)
+  })
+
+  it('preserves unknown fields and tables from peer schema additions', async () => {
+    const payload = await buildBackup(database)
+    const raw = JSON.parse(JSON.stringify(payload)) as {
+      tables: Record<string, unknown[]>
+    }
+    const ingredient = raw.tables.ingredients[0] as Record<string, unknown>
+    ingredient.peerExtraField = 'keep-me'
+    ingredient.nutrientIds = ['nut-protein', 'nut-iron']
+    raw.tables.futurePeerTable = [{ id: 'future-1', label: 'hello', note: 42 }]
+
+    const validated = parseBackup(raw)
+    expect(
+      (validated.tables.ingredients[0] as { peerExtraField?: string }).peerExtraField,
+    ).toBe('keep-me')
+    expect(
+      (validated.tables as { futurePeerTable?: { id: string }[] }).futurePeerTable?.[0]?.id,
+    ).toBe('future-1')
+
+    await restoreBackup(validated, { database, confirm: () => true })
+    const restoredIngredient = await database.ingredients.get('ing-test')
+    expect((restoredIngredient as { peerExtraField?: string } | undefined)?.peerExtraField).toBe(
+      'keep-me',
+    )
+    expect(restoredIngredient?.nutrientIds).toEqual(['nut-protein', 'nut-iron'])
   })
 })

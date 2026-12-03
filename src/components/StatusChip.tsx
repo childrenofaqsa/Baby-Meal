@@ -4,7 +4,7 @@ const STATUS_LABELS: Record<MealStatus, string> = {
   will_make: 'Will make',
   cooking: 'Cooking',
   cooked: 'Cooked',
-  feeding: 'Feeding',
+  feeding: 'Being fed',
   fed: 'Fed',
   discarded: 'Discarded',
 }

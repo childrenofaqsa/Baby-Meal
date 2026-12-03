@@ -4,6 +4,7 @@ import {
   DEFAULT_APP_SETTINGS,
   TRACKER_DAY_COUNT_OPTIONS,
   db,
+  normalizeIngredientsZoom,
   type AppSettings,
   type AppTabId,
   type TrackerDayCount,
@@ -46,13 +47,17 @@ export function parseAppSettings(raw: string | undefined): AppSettings {
   try {
     const parsed = JSON.parse(raw) as Partial<AppSettings>
     return {
-      ingredientsZoom: parsed.ingredientsZoom ?? DEFAULT_APP_SETTINGS.ingredientsZoom,
+      ingredientsZoom: normalizeIngredientsZoom(
+        parsed.ingredientsZoom ?? DEFAULT_APP_SETTINGS.ingredientsZoom,
+      ),
       showPausedItems: parsed.showPausedItems ?? DEFAULT_APP_SETTINGS.showPausedItems,
       moveCompletedTimescopesBelow:
         parsed.moveCompletedTimescopesBelow ??
         DEFAULT_APP_SETTINGS.moveCompletedTimescopesBelow,
       showSupplementsInFeeding:
         parsed.showSupplementsInFeeding ?? DEFAULT_APP_SETTINGS.showSupplementsInFeeding,
+      autoCombineCookedMeals:
+        parsed.autoCombineCookedMeals ?? DEFAULT_APP_SETTINGS.autoCombineCookedMeals,
       trackerDayCount:
         normalizeTrackerDayCount(parsed.trackerDayCount) ??
         readLegacyTrackerDayCount() ??
@@ -82,6 +87,7 @@ export async function setAppSettings(patch: Partial<AppSettings>): Promise<AppSe
     next.trackerDayCount =
       normalizeTrackerDayCount(next.trackerDayCount) ?? DEFAULT_APP_SETTINGS.trackerDayCount
   }
+  next.ingredientsZoom = normalizeIngredientsZoom(next.ingredientsZoom)
   await db.meta.put({ key: APP_SETTINGS_META_KEY, value: JSON.stringify(next) })
   clearLegacyTrackerDayCount()
   return next

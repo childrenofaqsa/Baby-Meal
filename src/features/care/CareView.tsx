@@ -1,27 +1,35 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { format } from 'date-fns'
 import {
   ArrowDown,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronRight,
   HeartHandshake,
-  Pause,
-  Pencil,
   Plus,
 } from 'lucide-react'
 import { AppTabHeader } from '@/components'
-import { db, type CareHabit, type CareLog, type Supplement } from '@/db'
+import { db, type CareHabit, type Supplement } from '@/db'
 import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 import { careIcon } from './careIcons'
 import { CareItemForm, type CareKind } from './CareItemForm'
+import { isCareDone, toggleCareDone } from './careLogs'
 import { formatRecurrenceLabel, isDueOn } from './careRecurrence'
 
 type Item = Supplement | CareHabit
 
-function logId(kind: CareKind, itemId: string, date: string) {
-  return `${kind}:${itemId}:${date}`
+type FolderId = 'today' | 'supplements' | 'habits'
+
+function itemTime(kind: CareKind, item: Item): string {
+  if (kind === 'supplement') return (item as Supplement).time || '08:00'
+  return (item as CareHabit).time || '08:00'
+}
+
+function byTime(kind: CareKind, a: Item, b: Item) {
+  return itemTime(kind, a).localeCompare(itemTime(kind, b)) || a.name.localeCompare(b.name)
 }
 
 export function CareView() {
@@ -29,8 +37,12 @@ export function CareView() {
   const [query, setQuery] = useState('')
   const [reorder, setReorder] = useState(false)
   const [form, setForm] = useState<{ kind: CareKind; item: Item | null } | null>(null)
-  const now = new Date()
-  const today = format(now, 'yyyy-MM-dd')
+  const [openFolders, setOpenFolders] = useState<Record<FolderId, boolean>>({
+    today: true,
+    supplements: false,
+    habits: false,
+  })
+  const today = format(new Date(), 'yyyy-MM-dd')
 
   const supplements = useLiveQuery(() => db.supplements.orderBy('sortOrder').toArray(), []) ?? []
   const habits = useLiveQuery(() => db.careHabits.orderBy('sortOrder').toArray(), []) ?? []
@@ -41,31 +53,67 @@ export function CareView() {
     if (settings.customizeTab === 'care' && !customizeHandled.current) {
       customizeHandled.current = true
       setReorder(true)
+      setOpenFolders({ today: true, supplements: true, habits: true })
       void clearCustomizeTab()
     }
   }, [settings.customizeTab])
 
-  const doneSet = new Set(logs.filter((l) => l.done).map((l) => `${l.kind}:${l.itemId}`))
-
-  const toggle = async (kind: CareKind, itemId: string) => {
-    const id = logId(kind, itemId, today)
-    const done = !doneSet.has(`${kind}:${itemId}`)
-    const log: CareLog = { id, kind, itemId, date: today, done, at: done ? new Date().toISOString() : undefined }
-    await db.careLogs.put(log)
-  }
-
+  const showPaused = reorder || settings.showPausedItems
   const q = query.trim().toLowerCase()
-  const matches = (i: Item) => !q || i.name.toLowerCase().includes(q)
 
-  const visibleSupps = supplements.filter((s) => {
-    if (!matches(s)) return false
-    if (reorder) return true
-    if (s.paused && !settings.showPausedItems) return false
-    return isDueOn(s, now)
-  })
-  const visibleHabits = habits.filter(
-    (h) => matches(h) && (reorder || isDueOn(h, now)),
-  )
+  const visibleSupps = useMemo(() => {
+    return supplements.filter((s) => {
+      if (q && !s.name.toLowerCase().includes(q)) return false
+      if (s.paused && !showPaused) return false
+      return true
+    })
+  }, [supplements, q, showPaused])
+
+  const visibleHabits = useMemo(() => {
+    return habits.filter((h) => !q || h.name.toLowerCase().includes(q))
+  }, [habits, q])
+
+  const todaySupps = useMemo(() => {
+    const day = new Date(`${today}T12:00:00`)
+    return visibleSupps
+      .filter((s) => !s.paused && isDueOn(s, day))
+      .sort((a, b) => byTime('supplement', a, b))
+  }, [visibleSupps, today])
+
+  const todayHabits = useMemo(() => {
+    const day = new Date(`${today}T12:00:00`)
+    return visibleHabits
+      .filter((h) => isDueOn(h, day))
+      .sort((a, b) => byTime('habit', a, b))
+  }, [visibleHabits, today])
+
+  const todayItems = useMemo(() => {
+    const rows: { kind: CareKind; item: Item }[] = [
+      ...todaySupps.map((item) => ({ kind: 'supplement' as const, item })),
+      ...todayHabits.map((item) => ({ kind: 'habit' as const, item })),
+    ]
+    return rows.sort(
+      (a, b) =>
+        itemTime(a.kind, a.item).localeCompare(itemTime(b.kind, b.item)) ||
+        a.item.name.localeCompare(b.item.name),
+    )
+  }, [todaySupps, todayHabits])
+
+  const folderSupps = useMemo(() => {
+    const list = [...visibleSupps]
+    if (reorder) return list
+    return list.sort((a, b) => byTime('supplement', a, b))
+  }, [visibleSupps, reorder])
+
+  const folderHabits = useMemo(() => {
+    const list = [...visibleHabits]
+    if (reorder) return list
+    return list.sort((a, b) => byTime('habit', a, b))
+  }, [visibleHabits, reorder])
+
+  const toggle = (kind: CareKind, itemId: string) => {
+    void toggleCareDone(kind, itemId, today, isCareDone(logs, kind, itemId))
+  }
 
   const move = async (kind: CareKind, list: Item[], index: number, dir: -1 | 1) => {
     const other = list[index + dir]
@@ -78,59 +126,8 @@ export function CareView() {
     })
   }
 
-  const togglePause = (s: Supplement) => db.supplements.update(s.id, { paused: !s.paused })
-
-  const renderSection = (kind: CareKind, title: string, list: Item[], emptyText: string) => {
-    const full = kind === 'supplement' ? supplements : habits
-    const doneCount = list.filter((i) => doneSet.has(`${kind}:${i.id}`)).length
-    return (
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-ink">{title}</h2>
-            {!reorder && list.length > 0 ? (
-              <p className="text-xs text-muted">
-                {doneCount}/{list.length} done today
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => setForm({ kind, item: null })}
-            aria-label={`Add ${kind}`}
-            className="flex size-9 items-center justify-center rounded-full bg-primary text-white shadow-sm"
-          >
-            <Plus className="size-5" />
-          </button>
-        </div>
-        {list.length === 0 ? (
-          <p className="rounded-2xl bg-surface px-4 py-6 text-center text-sm text-muted shadow-sm">
-            {emptyText}
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {list.map((item, i) => {
-              const fullIndex = full.findIndex((x) => x.id === item.id)
-              return (
-                <CareRow
-                  key={item.id}
-                  kind={kind}
-                  item={item}
-                  done={doneSet.has(`${kind}:${item.id}`)}
-                  reorder={reorder}
-                  canUp={fullIndex > 0 && i > 0}
-                  canDown={fullIndex < full.length - 1 && i < list.length - 1}
-                  onToggle={() => void toggle(kind, item.id)}
-                  onEdit={() => setForm({ kind, item })}
-                  onPause={kind === 'supplement' ? () => void togglePause(item as Supplement) : undefined}
-                  onMove={(dir) => void move(kind, list, i, dir)}
-                />
-              )
-            })}
-          </ul>
-        )}
-      </section>
-    )
+  const toggleFolder = (id: FolderId) => {
+    setOpenFolders((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
   return (
@@ -142,10 +139,9 @@ export function CareView() {
         searchQuery={query}
         onSearchChange={setQuery}
       />
-      <div className="space-y-6 px-4 pt-4">
+      <div className="space-y-3 px-4 pt-4">
         {reorder ? (
-          <div className="flex items-center justify-between rounded-2xl bg-lilac px-4 py-3">
-            <p className="text-sm text-ink">Reorder mode: use the arrows to move items.</p>
+          <div className="flex items-center justify-end">
             <button
               type="button"
               onClick={() => setReorder(false)}
@@ -155,18 +151,110 @@ export function CareView() {
             </button>
           </div>
         ) : null}
-        {renderSection(
-          'supplement',
-          'Supplements',
-          visibleSupps,
-          q ? 'No matching supplements.' : 'No supplements today. Tap + to add one.',
-        )}
-        {renderSection(
-          'habit',
-          'Habits',
-          visibleHabits,
-          q ? 'No matching habits.' : 'No habits yet. Tap + to add one.',
-        )}
+
+        <CareFolder
+          title="Today"
+          open={openFolders.today}
+          count={todayItems.length}
+          onToggle={() => toggleFolder('today')}
+        >
+          {todayItems.length === 0 ? (
+            <p className="px-1 py-2 text-sm text-muted">Nothing due today.</p>
+          ) : (
+            <ul className="space-y-2">
+              {todayItems.map(({ kind, item }) => (
+                <CareRow
+                  key={`${kind}:${item.id}`}
+                  kind={kind}
+                  item={item}
+                  done={isCareDone(logs, kind, item.id)}
+                  reorder={false}
+                  canUp={false}
+                  canDown={false}
+                  onToggle={() => toggle(kind, item.id)}
+                  onEdit={() => setForm({ kind, item })}
+                  onMove={() => undefined}
+                />
+              ))}
+            </ul>
+          )}
+        </CareFolder>
+
+        <CareFolder
+          title="Supplements"
+          open={openFolders.supplements}
+          count={folderSupps.length}
+          onToggle={() => toggleFolder('supplements')}
+          action={
+            <button
+              type="button"
+              onClick={() => setForm({ kind: 'supplement', item: null })}
+              aria-label="Add supplement"
+              className="flex size-8 items-center justify-center rounded-full bg-primary text-white shadow-sm"
+            >
+              <Plus className="size-4" />
+            </button>
+          }
+        >
+          {folderSupps.length === 0 ? (
+            <p className="px-1 py-2 text-sm text-muted">No supplements.</p>
+          ) : (
+            <ul className="space-y-2">
+              {folderSupps.map((item, i) => (
+                <CareRow
+                  key={item.id}
+                  kind="supplement"
+                  item={item}
+                  done={isCareDone(logs, 'supplement', item.id)}
+                  reorder={reorder}
+                  canUp={i > 0}
+                  canDown={i < folderSupps.length - 1}
+                  onToggle={() => toggle('supplement', item.id)}
+                  onEdit={() => setForm({ kind: 'supplement', item })}
+                  onMove={(dir) => void move('supplement', folderSupps, i, dir)}
+                />
+              ))}
+            </ul>
+          )}
+        </CareFolder>
+
+        <CareFolder
+          title="Habits"
+          open={openFolders.habits}
+          count={folderHabits.length}
+          onToggle={() => toggleFolder('habits')}
+          action={
+            <button
+              type="button"
+              onClick={() => setForm({ kind: 'habit', item: null })}
+              aria-label="Add habit"
+              className="flex size-8 items-center justify-center rounded-full bg-primary text-white shadow-sm"
+            >
+              <Plus className="size-4" />
+            </button>
+          }
+        >
+          {folderHabits.length === 0 ? (
+            <p className="px-1 py-2 text-sm text-muted">No habits.</p>
+          ) : (
+            <ul className="space-y-2">
+              {folderHabits.map((item, i) => (
+                <CareRow
+                  key={item.id}
+                  kind="habit"
+                  item={item}
+                  done={isCareDone(logs, 'habit', item.id)}
+                  reorder={reorder}
+                  canUp={i > 0}
+                  canDown={i < folderHabits.length - 1}
+                  onToggle={() => toggle('habit', item.id)}
+                  onEdit={() => setForm({ kind: 'habit', item })}
+                  onMove={(dir) => void move('habit', folderHabits, i, dir)}
+                />
+              ))}
+            </ul>
+          )}
+        </CareFolder>
       </div>
       <CareItemForm
         open={form != null}
@@ -175,6 +263,44 @@ export function CareView() {
         onClose={() => setForm(null)}
       />
     </div>
+  )
+}
+
+function CareFolder({
+  title,
+  open,
+  count,
+  onToggle,
+  action,
+  children,
+}: {
+  title: string
+  open: boolean
+  count: number
+  onToggle: () => void
+  action?: ReactNode
+  children: ReactNode
+}) {
+  const Chevron = open ? ChevronDown : ChevronRight
+  return (
+    <section className="rounded-2xl bg-surface shadow-sm">
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <Chevron className="size-4 shrink-0 text-primary" aria-hidden />
+          <h2 className="text-sm font-bold text-ink">{title}</h2>
+          <span className="rounded-full bg-lilac-soft px-2 py-0.5 text-xs font-semibold text-primary">
+            {count}
+          </span>
+        </button>
+        {action}
+      </div>
+      {open ? <div className="space-y-2 border-t border-border px-3 pb-3 pt-3">{children}</div> : null}
+    </section>
   )
 }
 
@@ -187,37 +313,78 @@ interface CareRowProps {
   canDown: boolean
   onToggle: () => void
   onEdit: () => void
-  onPause?: () => void
   onMove: (dir: -1 | 1) => void
 }
 
-function CareRow({ kind, item, done, reorder, canUp, canDown, onToggle, onEdit, onPause, onMove }: CareRowProps) {
+function CareRow({
+  kind,
+  item,
+  done,
+  reorder,
+  canUp,
+  canDown,
+  onToggle,
+  onEdit,
+  onMove,
+}: CareRowProps) {
   const Icon = careIcon(item.icon)
   const url = useMediaUrl(undefined, item.imageBlob)
   const sup = kind === 'supplement' ? (item as Supplement) : null
   const paused = sup?.paused ?? false
+  const time = itemTime(kind, item)
   const recurrenceLabel = formatRecurrenceLabel(item)
-  const subtitle = sup
-    ? [sup.time, sup.amount, recurrenceLabel].filter(Boolean).join(' · ')
-    : recurrenceLabel
+  const subtitle = [
+    paused ? 'Paused' : null,
+    kind === 'supplement' ? (sup?.amount || null) : null,
+    recurrenceLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const longPressTimer = useRef<number | null>(null)
+
+  const clearLongPress = () => {
+    if (longPressTimer.current != null) {
+      window.clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
+  }
+
+  const startLongPress = () => {
+    if (reorder) return
+    clearLongPress()
+    longPressTimer.current = window.setTimeout(() => {
+      onEdit()
+    }, 500)
+  }
 
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-sm ${
+      className={`flex items-center gap-3 rounded-2xl bg-lilac-soft p-3 ${
         paused ? 'opacity-60' : ''
       }`}
     >
-      <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-lilac text-primary">
-        {url ? <img src={url} alt="" className="size-full object-cover" /> : <Icon className="size-6" />}
+      <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-lilac text-primary">
+        {url ? <img src={url} alt="" className="size-full object-cover" /> : <Icon className="size-5" />}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-semibold text-ink ${done && !reorder ? 'line-through opacity-70' : ''}`}>
-          {item.name}
+      <div
+        className="min-w-0 flex-1 select-none"
+        onPointerDown={startLongPress}
+        onPointerUp={clearLongPress}
+        onPointerLeave={clearLongPress}
+        onPointerCancel={clearLongPress}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          if (!reorder) onEdit()
+        }}
+      >
+        <p
+          className={`truncate text-sm text-ink ${done && !reorder ? 'line-through opacity-70' : ''}`}
+        >
+          <span className="font-bold tabular-nums">{time}</span>
+          <span className="font-semibold"> {item.name}</span>
         </p>
-        <p className="truncate text-xs text-muted">
-          {paused ? 'Paused · ' : ''}
-          {subtitle}
-        </p>
+        {subtitle ? <p className="truncate text-xs text-muted">{subtitle}</p> : null}
       </div>
       {reorder ? (
         <div className="flex items-center gap-1">
@@ -241,38 +408,18 @@ function CareRow({ kind, item, done, reorder, canUp, canDown, onToggle, onEdit, 
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-1">
-          {onPause ? (
-            <button
-              type="button"
-              onClick={onPause}
-              aria-label={paused ? 'Resume' : 'Pause'}
-              className={`rounded-full p-2 ${paused ? 'bg-lilac text-primary' : 'text-muted'}`}
-            >
-              <Pause className="size-4" />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={onEdit}
-            aria-label={`Edit ${item.name}`}
-            className="rounded-full p-2 text-muted"
-          >
-            <Pencil className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onToggle}
-            disabled={paused}
-            aria-label={done ? 'Mark not done' : 'Mark done'}
-            aria-pressed={done}
-            className={`flex size-9 items-center justify-center rounded-full border-2 disabled:opacity-40 ${
-              done ? 'border-success bg-success text-white' : 'border-border text-transparent'
-            }`}
-          >
-            <Check className="size-5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          disabled={paused}
+          aria-label={done ? 'Mark not done' : 'Mark done'}
+          aria-pressed={done}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 disabled:opacity-40 ${
+            done ? 'border-success bg-success text-white' : 'border-border bg-surface text-transparent'
+          }`}
+        >
+          <Check className="size-5" />
+        </button>
       )}
     </li>
   )

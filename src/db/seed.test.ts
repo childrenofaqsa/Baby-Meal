@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { SEED_CATEGORIES, SEED_INGREDIENTS, SEED_MEALS, SEED_SLOTS } from './seed'
+import {
+  SEED_CATEGORIES,
+  SEED_INGREDIENTS,
+  SEED_MEALS,
+  SEED_NUTRIENTS,
+  SEED_SLOTS,
+} from './seed'
 
 describe('seed data', () => {
   it('includes expected seed volumes', () => {
@@ -13,6 +19,14 @@ describe('seed data', () => {
       'Afternoon Snack',
       'Dinner',
     ])
+  })
+
+  it('seeds nutrients on every ingredient', () => {
+    expect(SEED_NUTRIENTS.length).toBeGreaterThanOrEqual(20)
+    for (const ingredient of SEED_INGREDIENTS) {
+      expect(Array.isArray(ingredient.nutrientIds)).toBe(true)
+      expect(ingredient.nutrientIds.length).toBeGreaterThan(0)
+    }
   })
 
   it('uses TheMealDB ingredient image URLs', () => {

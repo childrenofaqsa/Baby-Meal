@@ -19,6 +19,7 @@ const ingredients = new Map<string, Ingredient>([
       sortOrder: 0,
       paused: false,
       minimized: false,
+      nutrientIds: ['nut-protein'],
     },
   ],
   [
@@ -31,6 +32,7 @@ const ingredients = new Map<string, Ingredient>([
       sortOrder: 1,
       paused: false,
       minimized: false,
+      nutrientIds: ['nut-carbohydrates'],
     },
   ],
 ])
@@ -49,6 +51,7 @@ const meals = new Map<string, Meal>([
       isCustom: false,
       sortOrder: 0,
       labelIds: [],
+      paused: false,
     },
   ],
 ])
@@ -88,5 +91,30 @@ describe('nutritionCoverage', () => {
 
     const result = nutritionCoverage(entries, meals, ingredients, categories)
     expect(result.every((c) => !c.covered)).toBe(true)
+  })
+
+  it('eatenOnly counts only fed meals', () => {
+    const entries: PlanEntry[] = [
+      {
+        id: 'e1',
+        date: '2026-12-01',
+        slotId: 'slot-lunch',
+        mealId: 'meal-1',
+        serveAt: '2026-12-01T13:00:00.000Z',
+        status: 'cooked',
+        remark: '',
+      },
+    ]
+
+    const pending = nutritionCoverage(entries, meals, ingredients, categories, {
+      eatenOnly: true,
+    })
+    expect(pending.every((c) => !c.covered)).toBe(true)
+
+    entries[0].status = 'fed'
+    const eaten = nutritionCoverage(entries, meals, ingredients, categories, {
+      eatenOnly: true,
+    })
+    expect(eaten.find((c) => c.categoryId === 'cat-protein')?.covered).toBe(true)
   })
 })

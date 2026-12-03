@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { StickyNote, Trash2 } from 'lucide-react'
 import { StatusChip } from '@/components'
-import type { Meal, MealStatus, PlanEntry } from '@/db'
+import type { Meal, MealStatus, PlanEntry, Slot } from '@/db'
 import { db } from '@/db'
 import { useNow } from '@/lib/useNow'
 import { getCountdown } from './countdown'
 import { MealThumb } from './MealThumb'
-import { StatusSelect } from './StatusSelect'
+import { PLANNER_STATUSES, StatusSelect } from './StatusSelect'
 
 interface PlanMealCardProps {
   entry: PlanEntry
   meal?: Meal
+  slots: Slot[]
 }
 
-export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
+export function PlanMealCard({ entry, meal, slots }: PlanMealCardProps) {
   const now = useNow()
   const countdown = getCountdown(entry.serveAt, now, {
     status: entry.status,
@@ -45,15 +46,23 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
   }
 
   const removeEntry = async () => {
-    if (
-      !window.confirm(
-        'Remove this meal from the plan? This deletes the entry (use Discard status to keep waste tracking).',
-      )
-    ) {
+    if (!window.confirm('Remove this meal from the plan?')) {
       return
     }
     await db.planEntries.delete(entry.id)
   }
+
+  const moveToSlot = async (slotId: string) => {
+    if (slotId === entry.slotId) return
+    const slot = slots.find((s) => s.id === slotId)
+    if (!slot) return
+    await db.planEntries.update(entry.id, {
+      slotId,
+      serveAt: `${entry.date}T${slot.defaultTime}:00`,
+    })
+  }
+
+  const showMove = entry.status === 'cooked'
 
   return (
     <article className="rounded-2xl bg-surface p-3 shadow-sm">
@@ -116,12 +125,30 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
         </div>
       </div>
 
+      {showMove && slots.length > 1 ? (
+        <label className="mt-3 block">
+          <span className="mb-1 block text-xs font-medium text-muted">Move to meal time</span>
+          <select
+            value={entry.slotId}
+            onChange={(event) => void moveToSlot(event.target.value)}
+            className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
+          >
+            {slots.map((slot) => (
+              <option key={slot.id} value={slot.id}>
+                {slot.name} ({slot.defaultTime})
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
       {editingStatus ? (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="mb-2 text-xs font-medium text-muted">
-            Status (Discard keeps the entry for waste tracking)
-          </p>
-          <StatusSelect value={entry.status} onChange={updateStatus} />
+          <StatusSelect
+            value={entry.status}
+            onChange={updateStatus}
+            options={PLANNER_STATUSES}
+          />
         </div>
       ) : null}
 
@@ -132,7 +159,6 @@ export function PlanMealCard({ entry, meal }: PlanMealCardProps) {
             rows={2}
             value={noteDraft}
             onChange={(event) => setNoteDraft(event.target.value)}
-            placeholder="Add a note…"
             className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
           />
           <div className="flex justify-end gap-2">

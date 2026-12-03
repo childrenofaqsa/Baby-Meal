@@ -7,6 +7,7 @@ import { PlanMealCard } from './PlanMealCard'
 
 interface SlotSectionProps {
   slot: Slot
+  slots: Slot[]
   entries: PlanEntry[]
   mealsById: Map<string, Meal>
   ingredientsById: Map<string, Ingredient>
@@ -16,6 +17,7 @@ interface SlotSectionProps {
 
 export function SlotSection({
   slot,
+  slots,
   entries,
   mealsById,
   ingredientsById,
@@ -56,17 +58,14 @@ export function SlotSection({
         <span className="text-xs text-muted">{slot.defaultTime}</span>
       </button>
 
-      {!open ? null : entries.length === 0 ? (
-        <p className="rounded-2xl bg-surface/70 px-3 py-4 text-center text-sm text-muted">
-          No meals in this slot
-        </p>
-      ) : (
+      {!open || entries.length === 0 ? null : (
         <div className="space-y-3">
           {entries.map((entry) => (
             <PlanMealCard
               key={entry.id}
               entry={entry}
               meal={mealsById.get(entry.mealId)}
+              slots={slots}
             />
           ))}
           <IngredientTotalsList title={`${slot.name} ingredients`} items={totals} />

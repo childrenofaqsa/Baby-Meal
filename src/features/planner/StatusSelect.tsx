@@ -10,6 +10,17 @@ const ALL_STATUSES: MealStatus[] = [
   'discarded',
 ]
 
+/** Planner cook workflow — feeding statuses live on the Feeding tab. */
+export const PLANNER_STATUSES: MealStatus[] = [
+  'will_make',
+  'cooking',
+  'cooked',
+  'discarded',
+]
+
+/** Feeding tab — being fed / fed (cooked chip still displays until changed). */
+export const FEEDING_STATUSES: MealStatus[] = ['feeding', 'fed']
+
 interface StatusSelectProps {
   value: MealStatus
   onChange: (status: MealStatus) => void

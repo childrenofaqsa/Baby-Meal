@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
-import { GripVertical, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { AppTabHeader, SortableGrid } from '@/components'
-import { db, type Meal } from '@/db'
+import { db, type Meal, type Nutrient } from '@/db'
 import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
+import { nutrientsForMeal } from '@/lib/mealNutrients'
 import { useSelectionStore } from '@/stores/selectionStore'
 import { CustomMealForm } from './CustomMealForm'
 import { MealListItem } from './MealListItem'
@@ -26,6 +27,8 @@ export function MealsView() {
   }, [settings.customizeTab])
 
   const meals = useLiveQuery(() => db.meals.toArray(), [])
+  const ingredients = useLiveQuery(() => db.ingredients.toArray(), []) ?? []
+  const nutrients = useLiveQuery(() => db.nutrients.orderBy('order').toArray(), []) ?? []
   const mealCategories =
     useLiveQuery(() => db.mealCategories.orderBy('order').toArray(), []) ?? []
   const mealLabels = useLiveQuery(() => db.mealLabels.orderBy('order').toArray(), []) ?? []
@@ -33,6 +36,15 @@ export function MealsView() {
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
   const toggleMeal = useSelectionStore((s) => s.toggleMeal)
   const setSource = useSelectionStore((s) => s.setSource)
+
+  const ingredientsById = useMemo(
+    () => new Map(ingredients.map((item) => [item.id, item])),
+    [ingredients],
+  )
+  const nutrientsById = useMemo(
+    () => new Map(nutrients.map((item) => [item.id, item])),
+    [nutrients],
+  )
 
   const visible = useMemo(() => {
     const list = [...(meals ?? [])]
@@ -45,13 +57,14 @@ export function MealsView() {
     })
     const q = query.trim().toLowerCase()
     return list.filter((meal) => {
+      if (!reorderMode && !settings.showPausedItems && meal.paused) return false
       if (categoryFilter !== 'all' && meal.mealCategoryId !== categoryFilter) return false
       if (!q) return true
       return (
         meal.name.toLowerCase().includes(q) || meal.description.toLowerCase().includes(q)
       )
     })
-  }, [meals, query, reorderMode, categoryFilter])
+  }, [meals, query, reorderMode, categoryFilter, settings.showPausedItems])
 
   const selectedCount = selectedMealIds.length
 
@@ -81,6 +94,14 @@ export function MealsView() {
     () => new Map(mealLabels.map((label) => [label.id, label])),
     [mealLabels],
   )
+
+  const nutrientsFor = (meal: Meal): Nutrient[] =>
+    nutrientsForMeal(meal, ingredientsById, nutrientsById)
+
+  const labelsFor = (meal: Meal) =>
+    meal.labelIds
+      .map((id) => labelsById.get(id))
+      .filter((label): label is NonNullable<typeof label> => Boolean(label))
 
   return (
     <div className="relative flex min-h-full flex-col pb-24">
@@ -146,13 +167,6 @@ export function MealsView() {
         </div>
       ) : null}
 
-      {reorderMode ? (
-        <p className="flex items-center gap-1.5 px-4 pt-3 text-xs text-muted">
-          <GripVertical className="size-3.5" />
-          Drag meals to change order
-        </p>
-      ) : null}
-
       <div className="flex-1 px-4 py-4">
         {isLoading ? (
           <p className="py-10 text-center text-sm text-muted">Loading meals…</p>
@@ -169,9 +183,8 @@ export function MealsView() {
                     selected={selectedMealIds.includes(meal.id)}
                     onToggle={() => undefined}
                     showCheckbox={false}
-                    labels={meal.labelIds
-                      .map((id) => labelsById.get(id))
-                      .filter((label): label is NonNullable<typeof label> => Boolean(label))}
+                    labels={labelsFor(meal)}
+                    nutrients={nutrientsFor(meal)}
                   />
                 )}
               />
@@ -188,9 +201,8 @@ export function MealsView() {
                       setEditingMealId(meal.id)
                       setFormOpen(true)
                     }}
-                    labels={meal.labelIds
-                      .map((id) => labelsById.get(id))
-                      .filter((label): label is NonNullable<typeof label> => Boolean(label))}
+                    labels={labelsFor(meal)}
+                    nutrients={nutrientsFor(meal)}
                   />
                 ))}
               </div>

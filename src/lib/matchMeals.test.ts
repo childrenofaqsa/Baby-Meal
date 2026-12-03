@@ -11,6 +11,7 @@ function meal(partial: Partial<Meal> & Pick<Meal, 'id' | 'name' | 'mainIngredien
     isCustom: false,
     sortOrder: 0,
     labelIds: [],
+    paused: false,
     ...partial,
   }
 }

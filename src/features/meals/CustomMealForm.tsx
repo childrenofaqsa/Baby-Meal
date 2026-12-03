@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react'
 import { PhotoPicker, Sheet } from '@/components'
 import { db, type Meal, type OtherIngredient } from '@/db'
 import { compressImage } from '@/lib/imageCompress'
+import { nutrientsForMeal } from '@/lib/mealNutrients'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
 interface CustomMealFormProps {
@@ -36,6 +37,7 @@ function CustomMealFormFields({
   onClose: () => void
 }) {
   const ingredients = useLiveQuery(() => db.ingredients.orderBy('name').toArray(), [])
+  const nutrients = useLiveQuery(() => db.nutrients.orderBy('order').toArray(), []) ?? []
   const mealCategories =
     useLiveQuery(() => db.mealCategories.orderBy('order').toArray(), []) ?? []
   const mealLabels = useLiveQuery(() => db.mealLabels.orderBy('order').toArray(), []) ?? []
@@ -50,6 +52,7 @@ function CustomMealFormFields({
   const [otherRows, setOtherRows] = useState<OtherIngredient[]>([])
   const [babyFavorite, setBabyFavorite] = useState(false)
   const [favorite, setFavorite] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [imageBlob, setImageBlob] = useState<Blob | undefined>()
   const [mealCategoryId, setMealCategoryId] = useState<string>('')
   const [labelIds, setLabelIds] = useState<string[]>([])
@@ -71,6 +74,7 @@ function CustomMealFormFields({
     setOtherRows(existingMeal.otherIngredients)
     setBabyFavorite(existingMeal.babyFavorite)
     setFavorite(existingMeal.favorite)
+    setPaused(existingMeal.paused ?? false)
     setImageBlob(existingMeal.imageBlob)
     setMealCategoryId(existingMeal.mealCategoryId ?? '')
     setLabelIds(existingMeal.labelIds ?? [])
@@ -78,14 +82,30 @@ function CustomMealFormFields({
   }, [mealId, existingMeal])
 
   const ingredientOptions = useMemo(() => ingredients ?? [], [ingredients])
-  const previewUrl = useMediaUrl(
-    hydrated ? (imageBlob ? undefined : existingMeal?.imageUrl) : undefined,
-    imageBlob,
+  const ingredientsById = useMemo(
+    () => new Map(ingredientOptions.map((item) => [item.id, item])),
+    [ingredientOptions],
   )
-
+  const nutrientsById = useMemo(
+    () => new Map(nutrients.map((item) => [item.id, item])),
+    [nutrients],
+  )
+  const derivedNutrients = useMemo(
+    () =>
+      nutrientsForMeal(
+        { mainIngredientIds: mainIds, otherIngredients: otherRows },
+        ingredientsById,
+        nutrientsById,
+      ),
+    [mainIds, otherRows, ingredientsById, nutrientsById],
+  )
   const otherSelectable = useMemo(
     () => ingredientOptions.filter((i) => !mainIds.includes(i.id)),
     [ingredientOptions, mainIds],
+  )
+  const previewUrl = useMediaUrl(
+    hydrated ? (imageBlob ? undefined : existingMeal?.imageUrl) : undefined,
+    imageBlob,
   )
 
   const toggleMain = (id: string) => {
@@ -176,6 +196,7 @@ function CustomMealFormFields({
         imageBlob,
         babyFavorite,
         favorite,
+        paused,
         isCustom: existingMeal?.isCustom ?? true,
         sortOrder: existingMeal?.sortOrder ?? 0,
         mealCategoryId: mealCategoryId || undefined,
@@ -289,6 +310,22 @@ function CustomMealFormFields({
           </button>
         </div>
       </div>
+
+      {derivedNutrients.length > 0 ? (
+        <div className="space-y-2">
+          <span className="text-sm font-medium text-ink">Nutrients</span>
+          <div className="flex flex-wrap gap-2">
+            {derivedNutrients.map((nutrient) => (
+              <span
+                key={nutrient.id}
+                className="rounded-full border border-border bg-lilac-soft px-3 py-1 text-xs font-semibold text-ink"
+              >
+                {nutrient.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="space-y-2">
         <span className="text-sm font-medium text-ink">Main ingredients</span>
@@ -422,6 +459,15 @@ function CustomMealFormFields({
             className="size-4 accent-primary"
           />
           Baby favorite
+        </label>
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={paused}
+            onChange={(e) => setPaused(e.target.checked)}
+            className="size-4 accent-primary"
+          />
+          Paused
         </label>
       </div>
 

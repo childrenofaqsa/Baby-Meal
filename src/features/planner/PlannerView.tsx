@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router'
 import { format } from 'date-fns'
 import { CalendarDays } from 'lucide-react'
 import { AppTabHeader } from '@/components'
@@ -109,6 +108,7 @@ export function PlannerView() {
           <SlotSection
             key={slot.id}
             slot={slot}
+            slots={slots}
             entries={list}
             mealsById={mealsById}
             ingredientsById={ingredientsById}
@@ -124,28 +124,6 @@ export function PlannerView() {
             defaultOpen
           />
         </section>
-
-        {entries.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-6 text-center">
-            <p className="text-sm text-muted">
-              No meals planned for this day. Add meals from the Meal or Ingredients tab.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link
-                to="/meal"
-                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
-              >
-                Go to Meal
-              </Link>
-              <Link
-                to="/ingredients"
-                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink"
-              >
-                Go to Ingredients
-              </Link>
-            </div>
-          </div>
-        ) : null}
       </div>
     </div>
   )

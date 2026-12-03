@@ -86,7 +86,6 @@ function SaveFeedingFields({ onClose }: { onClose: () => void }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
-          placeholder="e.g. Leftover khichuri"
         />
       </label>
 
@@ -96,7 +95,6 @@ function SaveFeedingFields({ onClose }: { onClose: () => void }) {
           value={type}
           onChange={(e) => setType(e.target.value)}
           className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
-          placeholder="Snack, dinner…"
         />
       </label>
 

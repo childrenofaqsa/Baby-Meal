@@ -1,5 +1,5 @@
 import type { BabyMealDB } from './database'
-import type { Category, Ingredient, Meal, Slot, BabyProfile } from './schema'
+import type { Category, Ingredient, Meal, Nutrient, Slot, BabyProfile } from './schema'
 
 /** Bump when seed CDN image URLs change so existing IndexedDB installs refresh. */
 export const SEED_IMAGE_VERSION = '3'
@@ -20,6 +20,35 @@ export const SEED_CATEGORIES: Category[] = [
   { id: 'cat-fats', name: 'Fats/Oils', order: 5 },
 ]
 
+export const SEED_NUTRIENTS: Nutrient[] = [
+  { id: 'nut-protein', name: 'Protein', order: 0 },
+  { id: 'nut-carbohydrates', name: 'Carbohydrates', order: 1 },
+  { id: 'nut-fats', name: 'Fats/Oils', order: 2 },
+  { id: 'nut-fruits', name: 'Fruits', order: 3 },
+  { id: 'nut-vegetables', name: 'Vegetables', order: 4 },
+  { id: 'nut-dairy', name: 'Dairy', order: 5 },
+  { id: 'nut-fiber', name: 'Fiber', order: 6 },
+  { id: 'nut-water', name: 'Water', order: 7 },
+  { id: 'nut-vitamin-a', name: 'Vitamin A', order: 8 },
+  { id: 'nut-vitamin-b1', name: 'Vitamin B1', order: 9 },
+  { id: 'nut-vitamin-b2', name: 'Vitamin B2', order: 10 },
+  { id: 'nut-vitamin-b3', name: 'Vitamin B3', order: 11 },
+  { id: 'nut-vitamin-b6', name: 'Vitamin B6', order: 12 },
+  { id: 'nut-vitamin-b9', name: 'Vitamin B9', order: 13 },
+  { id: 'nut-vitamin-b12', name: 'Vitamin B12', order: 14 },
+  { id: 'nut-vitamin-c', name: 'Vitamin C', order: 15 },
+  { id: 'nut-vitamin-d', name: 'Vitamin D', order: 16 },
+  { id: 'nut-vitamin-e', name: 'Vitamin E', order: 17 },
+  { id: 'nut-vitamin-k', name: 'Vitamin K', order: 18 },
+  { id: 'nut-calcium', name: 'Calcium', order: 19 },
+  { id: 'nut-iron', name: 'Iron', order: 20 },
+  { id: 'nut-zinc', name: 'Zinc', order: 21 },
+  { id: 'nut-magnesium', name: 'Magnesium', order: 22 },
+  { id: 'nut-potassium', name: 'Potassium', order: 23 },
+  { id: 'nut-sodium', name: 'Sodium', order: 24 },
+  { id: 'nut-minerals', name: 'Minerals', order: 25 },
+]
+
 type SeedIngredient = Omit<
   Ingredient,
   'favorite' | 'sortOrder' | 'imageUrl' | 'paused' | 'minimized'
@@ -29,52 +58,298 @@ type SeedIngredient = Omit<
 
 const SEED_INGREDIENT_DEFS: SeedIngredient[] = [
   // Protein
-  { id: 'ing-chicken', name: 'Chicken', categoryId: 'cat-protein', themealdbName: 'Chicken' },
-  { id: 'ing-egg', name: 'Egg', categoryId: 'cat-protein', themealdbName: 'Egg' },
-  { id: 'ing-fish', name: 'Fish', categoryId: 'cat-protein', themealdbName: 'Salmon' },
-  { id: 'ing-beef', name: 'Beef', categoryId: 'cat-protein', themealdbName: 'Beef' },
-  { id: 'ing-mutton', name: 'Mutton', categoryId: 'cat-protein', themealdbName: 'Lamb' },
-  { id: 'ing-shrimp', name: 'Shrimp', categoryId: 'cat-protein', themealdbName: 'Prawns' },
-  { id: 'ing-lentils', name: 'Lentils', categoryId: 'cat-protein', themealdbName: 'Lentils' },
-  { id: 'ing-chickpeas', name: 'Chickpeas', categoryId: 'cat-protein', themealdbName: 'Chickpeas' },
-  { id: 'ing-tofu', name: 'Tofu', categoryId: 'cat-protein', themealdbName: 'Tofu' },
+  {
+    id: 'ing-chicken',
+    name: 'Chicken',
+    categoryId: 'cat-protein',
+    themealdbName: 'Chicken',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-vitamin-b3', 'nut-vitamin-b6', 'nut-vitamin-b12', 'nut-iron', 'nut-zinc', 'nut-minerals'],
+  },
+  {
+    id: 'ing-egg',
+    name: 'Egg',
+    categoryId: 'cat-protein',
+    themealdbName: 'Egg',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-vitamin-a', 'nut-vitamin-b2', 'nut-vitamin-b12', 'nut-vitamin-d', 'nut-iron', 'nut-calcium', 'nut-minerals'],
+  },
+  {
+    id: 'ing-fish',
+    name: 'Fish',
+    categoryId: 'cat-protein',
+    themealdbName: 'Salmon',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-vitamin-b12', 'nut-vitamin-d', 'nut-calcium', 'nut-minerals'],
+  },
+  {
+    id: 'ing-beef',
+    name: 'Beef',
+    categoryId: 'cat-protein',
+    themealdbName: 'Beef',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-vitamin-b3', 'nut-vitamin-b12', 'nut-iron', 'nut-zinc', 'nut-minerals'],
+  },
+  {
+    id: 'ing-mutton',
+    name: 'Mutton',
+    categoryId: 'cat-protein',
+    themealdbName: 'Lamb',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-vitamin-b12', 'nut-iron', 'nut-zinc', 'nut-minerals'],
+  },
+  {
+    id: 'ing-shrimp',
+    name: 'Shrimp',
+    categoryId: 'cat-protein',
+    themealdbName: 'Prawns',
+    nutrientIds: ['nut-protein', 'nut-vitamin-b12', 'nut-zinc', 'nut-minerals'],
+  },
+  {
+    id: 'ing-lentils',
+    name: 'Lentils',
+    categoryId: 'cat-protein',
+    themealdbName: 'Lentils',
+    nutrientIds: ['nut-protein', 'nut-carbohydrates', 'nut-fiber', 'nut-vitamin-b9', 'nut-iron', 'nut-magnesium', 'nut-minerals'],
+  },
+  {
+    id: 'ing-chickpeas',
+    name: 'Chickpeas',
+    categoryId: 'cat-protein',
+    themealdbName: 'Chickpeas',
+    nutrientIds: ['nut-protein', 'nut-carbohydrates', 'nut-fiber', 'nut-vitamin-b9', 'nut-iron', 'nut-minerals'],
+  },
+  {
+    id: 'ing-tofu',
+    name: 'Tofu',
+    categoryId: 'cat-protein',
+    themealdbName: 'Tofu',
+    nutrientIds: ['nut-protein', 'nut-fats', 'nut-calcium', 'nut-iron', 'nut-minerals'],
+  },
   // Carbohydrates
-  { id: 'ing-rice', name: 'Rice', categoryId: 'cat-carbs', themealdbName: 'Rice' },
-  { id: 'ing-wheat', name: 'Wheat Flour', categoryId: 'cat-carbs', themealdbName: 'Flour' },
-  { id: 'ing-semolina', name: 'Semolina', categoryId: 'cat-carbs', themealdbName: 'Semolina' },
-  { id: 'ing-oats', name: 'Oats', categoryId: 'cat-carbs', themealdbName: 'Oats' },
-  { id: 'ing-potato', name: 'Potato', categoryId: 'cat-carbs', themealdbName: 'Potatoes' },
-  { id: 'ing-sweet-potato', name: 'Sweet Potato', categoryId: 'cat-carbs', themealdbName: 'Sweet Potatoes' },
-  { id: 'ing-pasta', name: 'Pasta', categoryId: 'cat-carbs', themealdbName: 'Spaghetti' },
-  { id: 'ing-bread', name: 'Bread', categoryId: 'cat-carbs', themealdbName: 'Bread' },
+  {
+    id: 'ing-rice',
+    name: 'Rice',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Rice',
+    nutrientIds: ['nut-carbohydrates'],
+  },
+  {
+    id: 'ing-wheat',
+    name: 'Wheat Flour',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Flour',
+    nutrientIds: ['nut-carbohydrates', 'nut-fiber', 'nut-vitamin-b1', 'nut-iron'],
+  },
+  {
+    id: 'ing-semolina',
+    name: 'Semolina',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Semolina',
+    nutrientIds: ['nut-carbohydrates', 'nut-protein'],
+  },
+  {
+    id: 'ing-oats',
+    name: 'Oats',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Oats',
+    nutrientIds: ['nut-carbohydrates', 'nut-fiber', 'nut-protein', 'nut-iron', 'nut-magnesium', 'nut-minerals'],
+  },
+  {
+    id: 'ing-potato',
+    name: 'Potato',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Potatoes',
+    nutrientIds: ['nut-carbohydrates', 'nut-fiber', 'nut-vitamin-c', 'nut-potassium'],
+  },
+  {
+    id: 'ing-sweet-potato',
+    name: 'Sweet Potato',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Sweet Potatoes',
+    nutrientIds: ['nut-carbohydrates', 'nut-fiber', 'nut-vitamin-a', 'nut-vitamin-c', 'nut-potassium'],
+  },
+  {
+    id: 'ing-pasta',
+    name: 'Pasta',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Spaghetti',
+    nutrientIds: ['nut-carbohydrates'],
+  },
+  {
+    id: 'ing-bread',
+    name: 'Bread',
+    categoryId: 'cat-carbs',
+    themealdbName: 'Bread',
+    nutrientIds: ['nut-carbohydrates', 'nut-fiber', 'nut-vitamin-b1'],
+  },
   // Vegetables
-  { id: 'ing-carrot', name: 'Carrot', categoryId: 'cat-vegetables', themealdbName: 'Carrots' },
-  { id: 'ing-spinach', name: 'Spinach', categoryId: 'cat-vegetables', themealdbName: 'Spinach' },
-  { id: 'ing-broccoli', name: 'Broccoli', categoryId: 'cat-vegetables', themealdbName: 'Broccoli' },
-  { id: 'ing-pumpkin', name: 'Pumpkin', categoryId: 'cat-vegetables', themealdbName: 'Pumpkin' },
-  { id: 'ing-tomato', name: 'Tomato', categoryId: 'cat-vegetables', themealdbName: 'Tomato' },
-  { id: 'ing-cucumber', name: 'Cucumber', categoryId: 'cat-vegetables', themealdbName: 'Cucumber' },
-  { id: 'ing-peas', name: 'Peas', categoryId: 'cat-vegetables', themealdbName: 'Peas' },
-  { id: 'ing-beans', name: 'Green Beans', categoryId: 'cat-vegetables', themealdbName: 'Green Beans' },
-  { id: 'ing-cauliflower', name: 'Cauliflower', categoryId: 'cat-vegetables', themealdbName: 'Cabbage' },
-  { id: 'ing-zucchini', name: 'Zucchini', categoryId: 'cat-vegetables', themealdbName: 'Courgettes' },
+  {
+    id: 'ing-carrot',
+    name: 'Carrot',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Carrots',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-a', 'nut-vitamin-k'],
+  },
+  {
+    id: 'ing-spinach',
+    name: 'Spinach',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Spinach',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-a', 'nut-vitamin-c', 'nut-vitamin-k', 'nut-vitamin-b9', 'nut-iron', 'nut-calcium', 'nut-minerals'],
+  },
+  {
+    id: 'ing-broccoli',
+    name: 'Broccoli',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Broccoli',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-c', 'nut-vitamin-k', 'nut-vitamin-b9'],
+  },
+  {
+    id: 'ing-pumpkin',
+    name: 'Pumpkin',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Pumpkin',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-a'],
+  },
+  {
+    id: 'ing-tomato',
+    name: 'Tomato',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Tomato',
+    nutrientIds: ['nut-vegetables', 'nut-vitamin-a', 'nut-vitamin-c', 'nut-potassium'],
+  },
+  {
+    id: 'ing-cucumber',
+    name: 'Cucumber',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Cucumber',
+    nutrientIds: ['nut-vegetables', 'nut-water', 'nut-vitamin-k'],
+  },
+  {
+    id: 'ing-peas',
+    name: 'Peas',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Peas',
+    nutrientIds: ['nut-vegetables', 'nut-protein', 'nut-fiber', 'nut-vitamin-c', 'nut-vitamin-b9'],
+  },
+  {
+    id: 'ing-beans',
+    name: 'Green Beans',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Green Beans',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-c', 'nut-vitamin-k'],
+  },
+  {
+    id: 'ing-cauliflower',
+    name: 'Cauliflower',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Cabbage',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-c', 'nut-vitamin-k'],
+  },
+  {
+    id: 'ing-zucchini',
+    name: 'Zucchini',
+    categoryId: 'cat-vegetables',
+    themealdbName: 'Courgettes',
+    nutrientIds: ['nut-vegetables', 'nut-fiber', 'nut-vitamin-c', 'nut-potassium'],
+  },
   // Fruits
-  { id: 'ing-banana', name: 'Banana', categoryId: 'cat-fruits', themealdbName: 'Banana' },
-  { id: 'ing-apple', name: 'Apple', categoryId: 'cat-fruits', themealdbName: 'Apple' },
-  { id: 'ing-mango', name: 'Mango', categoryId: 'cat-fruits', themealdbName: 'Mango' },
-  { id: 'ing-avocado', name: 'Avocado', categoryId: 'cat-fruits', themealdbName: 'Avocado' },
-  { id: 'ing-pear', name: 'Pear', categoryId: 'cat-fruits', themealdbName: 'Pears' },
-  { id: 'ing-blueberry', name: 'Blueberry', categoryId: 'cat-fruits', themealdbName: 'Blueberries' },
-  { id: 'ing-strawberry', name: 'Strawberry', categoryId: 'cat-fruits', themealdbName: 'Strawberries' },
-  { id: 'ing-orange', name: 'Orange', categoryId: 'cat-fruits', themealdbName: 'Orange' },
+  {
+    id: 'ing-banana',
+    name: 'Banana',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Banana',
+    nutrientIds: ['nut-fruits', 'nut-carbohydrates', 'nut-fiber', 'nut-vitamin-b6', 'nut-potassium'],
+  },
+  {
+    id: 'ing-apple',
+    name: 'Apple',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Apple',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-c'],
+  },
+  {
+    id: 'ing-mango',
+    name: 'Mango',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Mango',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-a', 'nut-vitamin-c'],
+  },
+  {
+    id: 'ing-avocado',
+    name: 'Avocado',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Avocado',
+    nutrientIds: ['nut-fruits', 'nut-fats', 'nut-fiber', 'nut-vitamin-e', 'nut-vitamin-k', 'nut-potassium'],
+  },
+  {
+    id: 'ing-pear',
+    name: 'Pear',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Pears',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-c'],
+  },
+  {
+    id: 'ing-blueberry',
+    name: 'Blueberry',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Blueberries',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-c', 'nut-vitamin-k'],
+  },
+  {
+    id: 'ing-strawberry',
+    name: 'Strawberry',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Strawberries',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-c'],
+  },
+  {
+    id: 'ing-orange',
+    name: 'Orange',
+    categoryId: 'cat-fruits',
+    themealdbName: 'Orange',
+    nutrientIds: ['nut-fruits', 'nut-fiber', 'nut-vitamin-c', 'nut-potassium'],
+  },
   // Dairy
-  { id: 'ing-milk', name: 'Milk', categoryId: 'cat-dairy', themealdbName: 'Milk' },
-  { id: 'ing-yogurt', name: 'Yogurt', categoryId: 'cat-dairy', themealdbName: 'Greek Yogurt' },
-  { id: 'ing-cheese', name: 'Cheese', categoryId: 'cat-dairy', themealdbName: 'Cheese' },
-  { id: 'ing-butter', name: 'Butter', categoryId: 'cat-dairy', themealdbName: 'Butter' },
+  {
+    id: 'ing-milk',
+    name: 'Milk',
+    categoryId: 'cat-dairy',
+    themealdbName: 'Milk',
+    nutrientIds: ['nut-dairy', 'nut-protein', 'nut-water', 'nut-calcium', 'nut-vitamin-b12', 'nut-vitamin-d'],
+  },
+  {
+    id: 'ing-yogurt',
+    name: 'Yogurt',
+    categoryId: 'cat-dairy',
+    themealdbName: 'Greek Yogurt',
+    nutrientIds: ['nut-dairy', 'nut-protein', 'nut-calcium', 'nut-vitamin-b12'],
+  },
+  {
+    id: 'ing-cheese',
+    name: 'Cheese',
+    categoryId: 'cat-dairy',
+    themealdbName: 'Cheese',
+    nutrientIds: ['nut-dairy', 'nut-protein', 'nut-fats', 'nut-calcium', 'nut-vitamin-b12'],
+  },
+  {
+    id: 'ing-butter',
+    name: 'Butter',
+    categoryId: 'cat-dairy',
+    themealdbName: 'Butter',
+    nutrientIds: ['nut-dairy', 'nut-fats', 'nut-vitamin-a'],
+  },
   // Fats/Oils
-  { id: 'ing-olive-oil', name: 'Olive Oil', categoryId: 'cat-fats', themealdbName: 'Olive Oil' },
-  { id: 'ing-ghee', name: 'Ghee', categoryId: 'cat-fats', themealdbName: 'Ghee' },
+  {
+    id: 'ing-olive-oil',
+    name: 'Olive Oil',
+    categoryId: 'cat-fats',
+    themealdbName: 'Olive Oil',
+    nutrientIds: ['nut-fats', 'nut-vitamin-e'],
+  },
+  {
+    id: 'ing-ghee',
+    name: 'Ghee',
+    categoryId: 'cat-fats',
+    themealdbName: 'Ghee',
+    nutrientIds: ['nut-fats', 'nut-vitamin-a'],
+  },
 ]
 
 export const SEED_INGREDIENTS: Ingredient[] = SEED_INGREDIENT_DEFS.map((item, index) => ({
@@ -86,7 +361,13 @@ export const SEED_INGREDIENTS: Ingredient[] = SEED_INGREDIENT_DEFS.map((item, in
   sortOrder: index,
   paused: false,
   minimized: false,
+  nutrientIds: item.nutrientIds,
 }))
+
+/** Seed nutrient ids by ingredient id — used when migrating existing installs. */
+export const SEED_INGREDIENT_NUTRIENTS: Record<string, string[]> = Object.fromEntries(
+  SEED_INGREDIENT_DEFS.map((item) => [item.id, item.nutrientIds]),
+)
 
 export const SEED_SLOTS: Slot[] = [
   { id: 'slot-breakfast', name: 'Breakfast', defaultTime: '08:00', order: 0 },
@@ -96,7 +377,7 @@ export const SEED_SLOTS: Slot[] = [
   { id: 'slot-dinner', name: 'Dinner', defaultTime: '19:00', order: 4 },
 ]
 
-type MealSeed = Omit<Meal, 'sortOrder' | 'isCustom' | 'labelIds'>
+type MealSeed = Omit<Meal, 'sortOrder' | 'isCustom' | 'labelIds' | 'paused'>
 
 const SEED_MEAL_DEFS: MealSeed[] = [
   {
@@ -387,6 +668,7 @@ export const SEED_MEALS: Meal[] = SEED_MEAL_DEFS.map((meal, index) => ({
   isCustom: false,
   sortOrder: index,
   labelIds: [],
+  paused: false,
 }))
 
 export const SEED_BABY: BabyProfile = {
@@ -405,6 +687,7 @@ export async function seedDatabase(database: BabyMealDB): Promise<void> {
     'rw',
     [
       database.categories,
+      database.nutrients,
       database.ingredients,
       database.meals,
       database.slots,
@@ -412,6 +695,7 @@ export async function seedDatabase(database: BabyMealDB): Promise<void> {
     ],
     async () => {
       await database.categories.bulkPut(SEED_CATEGORIES)
+      await database.nutrients.bulkPut(SEED_NUTRIENTS)
       await database.ingredients.bulkPut(SEED_INGREDIENTS)
       await database.meals.bulkPut(SEED_MEALS)
       await database.slots.bulkPut(SEED_SLOTS)

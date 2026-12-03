@@ -7,6 +7,11 @@ export interface CategoryCoverage {
   covered: boolean
 }
 
+export interface NutritionCoverageOptions {
+  /** When true, only meals marked fed count (Feeding tab — actually eaten). */
+  eatenOnly?: boolean
+}
+
 /**
  * Daily nutrition checklist: a category is covered when any non-discarded
  * meal that day includes an ingredient from that category (main or other).
@@ -16,11 +21,13 @@ export function nutritionCoverage(
   mealsById: Map<string, Meal>,
   ingredientsById: Map<string, Ingredient>,
   categories: Category[],
+  options?: NutritionCoverageOptions,
 ): CategoryCoverage[] {
   const covered = new Set<string>()
 
   for (const entry of entries) {
     if (entry.status === 'discarded') continue
+    if (options?.eatenOnly && entry.status !== 'fed') continue
     const meal = mealsById.get(entry.mealId)
     if (!meal) continue
 

@@ -1,99 +1,186 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router'
 import { ChevronDown, ChevronRight, Plus, Soup } from 'lucide-react'
 import { format } from 'date-fns'
 import { AppTabHeader } from '@/components'
-import { db, type MealStatus } from '@/db'
+import { db, type FeedingEntry, type MealStatus, type PlanEntry, type Slot } from '@/db'
+import { isCareDone, toggleCareDone } from '@/features/care/careLogs'
 import { isDueOn } from '@/features/care/careRecurrence'
+import { DateStrip } from '@/features/planner/DateStrip'
+import { NutritionChecklist } from '@/features/planner/NutritionChecklist'
 import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
+import { nutritionCoverage } from '@/lib/nutritionCoverage'
+import { slotIdForServeTime } from '@/lib/slotByServeTime'
+import { combinePlanEntries } from './combineMeals'
 import { FeedingCard } from './FeedingCard'
 import { SaveFeedingForm } from './SaveFeedingForm'
 
-const ACTIVE_STATUSES: MealStatus[] = ['cooked', 'feeding']
-const SERVED_STATUSES: MealStatus[] = ['fed']
+const COOKED_STATUSES: MealStatus[] = ['cooked', 'feeding', 'fed']
+
+type SlotItem =
+  | { kind: 'plan'; entry: PlanEntry }
+  | { kind: 'feeding'; entry: FeedingEntry }
 
 export function FeedingView() {
   const settings = useAppSettings()
+  const [date, setDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [query, setQuery] = useState('')
   const [formOpen, setFormOpen] = useState(false)
-  const [servedOpen, setServedOpen] = useState(false)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
   const [combineMode, setCombineMode] = useState(false)
   const [combineIds, setCombineIds] = useState<string[]>([])
+  const autoCombineLock = useRef(false)
 
   useEffect(() => {
     if (settings.customizeTab === 'feeding') {
-      setCombineMode(true)
+      setCustomizeOpen(true)
       void clearCustomizeTab()
     }
   }, [settings.customizeTab])
 
+  const slots = useLiveQuery(() => db.slots.orderBy('order').toArray(), []) ?? []
+  const categories =
+    useLiveQuery(() => db.categories.orderBy('order').toArray(), []) ?? []
+  const ingredients = useLiveQuery(() => db.ingredients.toArray(), []) ?? []
   const meals = useLiveQuery(() => db.meals.toArray(), []) ?? []
   const planEntries =
-    useLiveQuery(
-      () =>
-        db.planEntries
-          .where('status')
-          .anyOf([...ACTIVE_STATUSES, ...SERVED_STATUSES])
-          .toArray(),
-      [],
-    ) ?? []
-  const feedingEntries = useLiveQuery(() => db.feedingEntries.toArray(), []) ?? []
+    useLiveQuery(() => db.planEntries.where('date').equals(date).toArray(), [date]) ?? []
+  const feedingEntries =
+    useLiveQuery(() => db.feedingEntries.where('date').equals(date).toArray(), [date]) ??
+    []
   const supplements = useLiveQuery(() => db.supplements.toArray(), []) ?? []
-  const today = format(new Date(), 'yyyy-MM-dd')
   const careLogs =
-    useLiveQuery(
-      () => db.careLogs.where('date').equals(today).toArray(),
-      [today],
-    ) ?? []
+    useLiveQuery(() => db.careLogs.where('date').equals(date).toArray(), [date]) ?? []
 
   const mealsById = useMemo(() => new Map(meals.map((meal) => [meal.id, meal])), [meals])
+  const ingredientsById = useMemo(
+    () => new Map(ingredients.map((item) => [item.id, item])),
+    [ingredients],
+  )
   const q = query.trim().toLowerCase()
 
-  const activePlans = useMemo(() => {
+  const visiblePlans = useMemo(() => {
     return planEntries
-      .filter((e) => ACTIVE_STATUSES.includes(e.status) && !e.combinedFeedingId)
+      .filter((e) => COOKED_STATUSES.includes(e.status) && !e.combinedFeedingId)
       .filter((e) => {
         if (!q) return true
         const meal = mealsById.get(e.mealId)
         return meal?.name.toLowerCase().includes(q)
       })
-      .sort((a, b) => b.serveAt.localeCompare(a.serveAt))
   }, [planEntries, mealsById, q])
 
-  const servedPlans = useMemo(() => {
-    return planEntries
-      .filter((e) => SERVED_STATUSES.includes(e.status) && !e.combinedFeedingId)
-      .filter((e) => {
-        if (!q) return true
-        const meal = mealsById.get(e.mealId)
-        return meal?.name.toLowerCase().includes(q)
-      })
-      .sort((a, b) => b.serveAt.localeCompare(a.serveAt))
-  }, [planEntries, mealsById, q])
-
-  const unplanned = useMemo(() => {
+  const visibleFeedings = useMemo(() => {
     return feedingEntries
       .filter((e) => e.status !== 'discarded')
       .filter((e) => !q || e.name.toLowerCase().includes(q))
-      .sort((a, b) => b.serveAt.localeCompare(a.serveAt))
   }, [feedingEntries, q])
 
-  const activeUnplanned = unplanned.filter((e) => e.status !== 'served')
-  const servedUnplanned = unplanned.filter((e) => e.status === 'served')
+  const coverage = useMemo(
+    () =>
+      nutritionCoverage(planEntries, mealsById, ingredientsById, categories, {
+        eatenOnly: true,
+      }),
+    [planEntries, mealsById, ingredientsById, categories],
+  )
+
+  const itemsBySlot = useMemo(() => {
+    const map = new Map<string, SlotItem[]>()
+    for (const slot of slots) map.set(slot.id, [])
+
+    const push = (slotId: string | null, item: SlotItem) => {
+      const id = slotId ?? slots[0]?.id
+      if (!id) return
+      const list = map.get(id) ?? []
+      list.push(item)
+      map.set(id, list)
+    }
+
+    for (const entry of visiblePlans) {
+      push(slotIdForServeTime(entry.serveAt, slots), { kind: 'plan', entry })
+    }
+    for (const entry of visibleFeedings) {
+      push(slotIdForServeTime(entry.serveAt, slots), { kind: 'feeding', entry })
+    }
+
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        const aAt = a.kind === 'plan' ? a.entry.serveAt : a.entry.serveAt
+        const bAt = b.kind === 'plan' ? b.entry.serveAt : b.entry.serveAt
+        return aAt.localeCompare(bAt)
+      })
+    }
+    return map
+  }, [slots, visiblePlans, visibleFeedings])
+
+  const visibleSlots = useMemo(() => {
+    const view = slots.map((slot) => {
+      const list = itemsBySlot.get(slot.id) ?? []
+      const complete =
+        list.length > 0 &&
+        list.every((item) =>
+          item.kind === 'plan'
+            ? item.entry.status === 'fed'
+            : item.entry.status === 'served',
+        )
+      return { slot, list, complete }
+    })
+    if (!settings.moveCompletedTimescopesBelow) return view
+    return [...view.filter((v) => !v.complete), ...view.filter((v) => v.complete)]
+  }, [slots, itemsBySlot, settings.moveCompletedTimescopesBelow])
 
   const supplementRows = useMemo(() => {
     if (!settings.showSupplementsInFeeding) return []
     const now = new Date()
     return supplements
-      .filter((s) => !s.paused && isDueOn(s, now))
-      .map((s) => {
-        const log = careLogs.find((l) => l.kind === 'supplement' && l.itemId === s.id)
-        return { supplement: s, done: Boolean(log?.done), at: `${today}T${s.time}:00` }
+      .filter((s) => {
+        if (customizeOpen) return true
+        if (s.paused && !settings.showPausedItems) return false
+        return isDueOn(s, now)
       })
+      .map((s) => ({
+        supplement: s,
+        done: isCareDone(careLogs, 'supplement', s.id),
+      }))
       .filter((row) => !q || row.supplement.name.toLowerCase().includes(q))
       .sort((a, b) => a.supplement.time.localeCompare(b.supplement.time))
-  }, [supplements, careLogs, settings.showSupplementsInFeeding, today, q])
+  }, [
+    supplements,
+    careLogs,
+    settings.showSupplementsInFeeding,
+    settings.showPausedItems,
+    customizeOpen,
+    q,
+  ])
+
+  useEffect(() => {
+    if (!settings.autoCombineCookedMeals || autoCombineLock.current || slots.length === 0) {
+      return
+    }
+
+    const cookedBySlot = new Map<string, PlanEntry[]>()
+    for (const entry of visiblePlans) {
+      if (entry.status !== 'cooked') continue
+      const slotId = slotIdForServeTime(entry.serveAt, slots)
+      if (!slotId) continue
+      const list = cookedBySlot.get(slotId) ?? []
+      list.push(entry)
+      cookedBySlot.set(slotId, list)
+    }
+
+    const batches = [...cookedBySlot.values()].filter((list) => list.length >= 2)
+    if (batches.length === 0) return
+
+    autoCombineLock.current = true
+    void (async () => {
+      try {
+        for (const batch of batches) {
+          await combinePlanEntries(batch, mealsById)
+        }
+      } finally {
+        autoCombineLock.current = false
+      }
+    })()
+  }, [settings.autoCombineCookedMeals, visiblePlans, slots, mealsById])
 
   const toggleCombine = (id: string) => {
     setCombineIds((prev) =>
@@ -101,61 +188,27 @@ export function FeedingView() {
     )
   }
 
+  const beginCombine = (id: string) => {
+    setCombineMode(true)
+    setCombineIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+  }
+
+  const cancelCombine = () => {
+    setCombineMode(false)
+    setCombineIds([])
+  }
+
   const combineSelected = async () => {
     if (combineIds.length < 2) return
-    const selected = activePlans.filter((e) => combineIds.includes(e.id))
+    const selected = visiblePlans.filter((e) => combineIds.includes(e.id))
     if (selected.length < 2) return
-    const names = selected
-      .map((e) => mealsById.get(e.mealId)?.name ?? 'Meal')
-      .join(' + ')
-    const feedingId = crypto.randomUUID()
-    const earliest = [...selected].sort((a, b) => a.serveAt.localeCompare(b.serveAt))[0]
-    await db.feedingEntries.put({
-      id: feedingId,
-      date: earliest.date,
-      name: names,
-      serveAt: earliest.serveAt,
-      note: '',
-      status: 'ready',
-      isUnplanned: false,
-      sourcePlanEntryIds: selected.map((e) => e.id),
-    })
-    await db.transaction('rw', db.planEntries, async () => {
-      await Promise.all(
-        selected.map((e) => db.planEntries.update(e.id, { combinedFeedingId: feedingId })),
-      )
-    })
-    setCombineIds([])
-    setCombineMode(false)
+    await combinePlanEntries(selected, mealsById)
+    cancelCombine()
   }
 
   const toggleSupplement = async (supplementId: string, done: boolean) => {
-    const existing = careLogs.find(
-      (l) => l.kind === 'supplement' && l.itemId === supplementId,
-    )
-    if (existing) {
-      await db.careLogs.update(existing.id, {
-        done: !done,
-        at: new Date().toISOString(),
-      })
-    } else {
-      await db.careLogs.put({
-        id: crypto.randomUUID(),
-        kind: 'supplement',
-        itemId: supplementId,
-        date: today,
-        done: true,
-        at: new Date().toISOString(),
-      })
-    }
+    await toggleCareDone('supplement', supplementId, date, done)
   }
-
-  const hasContent =
-    activePlans.length > 0 ||
-    activeUnplanned.length > 0 ||
-    servedPlans.length > 0 ||
-    servedUnplanned.length > 0 ||
-    supplementRows.length > 0
 
   return (
     <div className="pb-24">
@@ -166,8 +219,9 @@ export function FeedingView() {
         onSearchChange={setQuery}
         searchPlaceholder="Search feedings"
       />
+      <DateStrip value={date} onChange={setDate} />
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-1">
         <button
           type="button"
           onClick={() => setFormOpen(true)}
@@ -176,59 +230,43 @@ export function FeedingView() {
           <Plus className="size-4" />
           Save new feeding
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setCombineMode((v) => !v)
-            setCombineIds([])
-          }}
-          className={[
-            'rounded-full px-3 py-2 text-xs font-semibold',
-            combineMode
-              ? 'bg-primary text-white'
-              : 'border border-border bg-surface text-ink',
-          ].join(' ')}
-        >
-          {combineMode ? 'Cancel combine' : 'Combine meals'}
-        </button>
-        {combineMode && combineIds.length >= 2 ? (
-          <button
-            type="button"
-            onClick={() => void combineSelected()}
-            className="rounded-full bg-success px-3 py-2 text-xs font-semibold text-white"
-          >
-            Combine ({combineIds.length})
-          </button>
+        {combineMode ? (
+          <>
+            <button
+              type="button"
+              onClick={cancelCombine}
+              className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+            >
+              Cancel
+            </button>
+            {combineIds.length >= 2 ? (
+              <button
+                type="button"
+                onClick={() => void combineSelected()}
+                className="rounded-full bg-success px-3 py-2 text-xs font-semibold text-white"
+              >
+                Combine ({combineIds.length})
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
 
-      <div className="space-y-4 px-4 pt-4">
-        {!hasContent ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface px-4 py-8 text-center shadow-sm">
-            <p className="text-sm text-muted">
-              No cooked meals yet. Mark a meal as Cooked on the Planar tab, or save an unplanned
-              feeding.
-            </p>
-            <Link
-              to="/planar"
-              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white"
-            >
-              Go to Planar
-            </Link>
-          </div>
-        ) : null}
+      <div className="space-y-5 pt-3">
+        <NutritionChecklist coverage={coverage} />
 
         {supplementRows.map(({ supplement, done }) => (
           <button
             key={supplement.id}
             type="button"
             onClick={() => void toggleSupplement(supplement.id, done)}
-            className="flex w-full items-center justify-between rounded-2xl bg-lilac px-4 py-3 text-left shadow-sm"
+            className="mx-4 flex w-[calc(100%-2rem)] items-center justify-between rounded-2xl bg-lilac px-4 py-3 text-left shadow-sm"
           >
             <span>
               <span className="block text-sm font-semibold text-ink">{supplement.name}</span>
               <span className="text-xs text-muted">
                 {supplement.amount} · {supplement.time}
+                {supplement.paused ? ' · Paused' : ''}
               </span>
             </span>
             <span
@@ -242,58 +280,98 @@ export function FeedingView() {
           </button>
         ))}
 
-        {activeUnplanned.map((entry) => (
-          <FeedingCard key={entry.id} mode="feedingEntry" feedingEntry={entry} />
-        ))}
-
-        {activePlans.map((entry) => (
-          <FeedingCard
-            key={entry.id}
-            mode="plan"
-            entry={entry}
-            meal={mealsById.get(entry.mealId)}
+        {visibleSlots.map(({ slot, list }) => (
+          <FeedingSlotSection
+            key={slot.id}
+            slot={slot}
+            items={list}
+            mealsById={mealsById}
+            forceOpen={customizeOpen}
             combineMode={combineMode}
-            combineSelected={combineIds.includes(entry.id)}
-            onToggleCombine={() => toggleCombine(entry.id)}
+            combineIds={combineIds}
+            onToggleCombine={toggleCombine}
+            onLongPressCombine={beginCombine}
           />
         ))}
-
-        {servedPlans.length + servedUnplanned.length > 0 ? (
-          <section className="rounded-2xl bg-surface shadow-sm">
-            <button
-              type="button"
-              onClick={() => setServedOpen((v) => !v)}
-              className="flex w-full items-center gap-2 px-4 py-3 text-left"
-            >
-              {servedOpen ? (
-                <ChevronDown className="size-4 text-muted" />
-              ) : (
-                <ChevronRight className="size-4 text-muted" />
-              )}
-              <span className="flex-1 text-sm font-bold text-ink">
-                Served ({servedPlans.length + servedUnplanned.length})
-              </span>
-            </button>
-            {servedOpen ? (
-              <div className="space-y-3 border-t border-border px-3 pb-3 pt-3">
-                {servedUnplanned.map((entry) => (
-                  <FeedingCard key={entry.id} mode="feedingEntry" feedingEntry={entry} />
-                ))}
-                {servedPlans.map((entry) => (
-                  <FeedingCard
-                    key={entry.id}
-                    mode="plan"
-                    entry={entry}
-                    meal={mealsById.get(entry.mealId)}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
       </div>
 
       <SaveFeedingForm open={formOpen} onClose={() => setFormOpen(false)} />
     </div>
+  )
+}
+
+function FeedingSlotSection({
+  slot,
+  items,
+  mealsById,
+  forceOpen,
+  combineMode,
+  combineIds,
+  onToggleCombine,
+  onLongPressCombine,
+}: {
+  slot: Slot
+  items: SlotItem[]
+  mealsById: Map<string, import('@/db').Meal>
+  forceOpen: boolean
+  combineMode: boolean
+  combineIds: string[]
+  onToggleCombine: (id: string) => void
+  onLongPressCombine: (id: string) => void
+}) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null)
+  const open = userOpen ?? items.length > 0
+
+  useEffect(() => {
+    if (forceOpen) setUserOpen(true)
+  }, [forceOpen])
+
+  const Chevron = open ? ChevronDown : ChevronRight
+
+  return (
+    <section className="mx-4 space-y-3">
+      <button
+        type="button"
+        onClick={() => setUserOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 rounded-xl py-1 text-left"
+      >
+        <span className="flex items-center gap-1.5">
+          <Chevron className="size-5 text-primary" />
+          <h2 className="text-base font-bold text-ink">{slot.name}</h2>
+          {items.length > 0 ? (
+            <span className="rounded-full bg-lilac-soft px-2 py-0.5 text-xs font-semibold text-primary">
+              {items.length}
+            </span>
+          ) : null}
+        </span>
+        <span className="text-xs text-muted">{slot.defaultTime}</span>
+      </button>
+
+      {open && items.length > 0 ? (
+        <div className="space-y-3">
+          {items.map((item) =>
+            item.kind === 'feeding' ? (
+              <FeedingCard
+                key={item.entry.id}
+                mode="feedingEntry"
+                feedingEntry={item.entry}
+              />
+            ) : (
+              <FeedingCard
+                key={item.entry.id}
+                mode="plan"
+                entry={item.entry}
+                meal={mealsById.get(item.entry.mealId)}
+                combineMode={combineMode}
+                combineSelected={combineIds.includes(item.entry.id)}
+                onToggleCombine={() => onToggleCombine(item.entry.id)}
+                onLongPressCombine={() => onLongPressCombine(item.entry.id)}
+              />
+            ),
+          )}
+        </div>
+      ) : null}
+    </section>
   )
 }

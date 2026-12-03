@@ -56,9 +56,10 @@ function Fields({
   onClose: () => void
 }) {
   const sup = kind === 'supplement' ? (item as Supplement | null) : null
+  const habit = kind === 'habit' ? (item as CareHabit | null) : null
   const [name, setName] = useState(item?.name ?? '')
   const [amount, setAmount] = useState(sup?.amount ?? '')
-  const [time, setTime] = useState(sup?.time ?? '08:00')
+  const [time, setTime] = useState(sup?.time ?? habit?.time ?? '08:00')
   const [recurrence, setRecurrence] = useState<CareRecurrence>(item?.recurrence ?? 'daily')
   const [weekDays, setWeekDays] = useState<WeekDay[]>(() => defaultWeekDays(item))
   const [icon, setIcon] = useState(item?.icon ?? (kind === 'supplement' ? 'Pill' : 'Sparkles'))
@@ -106,12 +107,13 @@ function Fields({
     setSaving(true)
     setError(null)
     const resolvedWeekDays = recurrence === 'weekly' ? normalizeWeekDays(weekDays) : []
+    const resolvedTime = time || '08:00'
     try {
       if (kind === 'supplement') {
         const patch = {
           name: trimmed,
           amount: amount.trim(),
-          time: time || '08:00',
+          time: resolvedTime,
           recurrence,
           weekDays: resolvedWeekDays,
           icon,
@@ -126,7 +128,14 @@ function Fields({
           await db.supplements.put({ id: crypto.randomUUID(), sortOrder: max + 1, ...patch })
         }
       } else {
-        const patch = { name: trimmed, recurrence, weekDays: resolvedWeekDays, icon, imageBlob }
+        const patch = {
+          name: trimmed,
+          time: resolvedTime,
+          recurrence,
+          weekDays: resolvedWeekDays,
+          icon,
+          imageBlob,
+        }
         if (item) {
           await db.careHabits.update(item.id, patch)
         } else {
@@ -184,7 +193,17 @@ function Fields({
             />
           </label>
         </div>
-      ) : null}
+      ) : (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-muted">Time</span>
+          <input
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            className={fieldClass}
+          />
+        </label>
+      )}
 
       <div>
         <span className="mb-1 block text-xs font-medium text-muted">Repeat</span>

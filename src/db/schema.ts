@@ -25,7 +25,8 @@ export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
 export type TrackerDayCount = 7 | 10 | 14
 
-export type IngredientsZoom = 'sm' | 'md' | 'lg'
+/** Ingredient card/image scale in Settings (1–100). Default 25 matches the prior medium size. */
+export type IngredientsZoom = number
 
 export type AppTabId =
   | 'ingredients'
@@ -41,6 +42,13 @@ export interface Category {
   order: number
 }
 
+/** Configurable nutrient / food-group tag used on ingredients (and derived for meals). */
+export interface Nutrient {
+  id: string
+  name: string
+  order: number
+}
+
 export interface Ingredient {
   id: string
   name: string
@@ -49,10 +57,12 @@ export interface Ingredient {
   imageBlob?: Blob
   favorite: boolean
   sortOrder: number
-  /** Hidden from lists unless Settings "show paused items" is on. */
+  /** Hidden from lists unless Settings "show paused items" is on (always shown in Customize). */
   paused: boolean
-  /** Collapsed card chrome in the Ingredients grid. */
+  /** Legacy; accordion UI removed — kept for backup compatibility. */
   minimized: boolean
+  /** Selected nutrient tag ids from the configurable nutrients list. */
+  nutrientIds: string[]
 }
 
 export interface OtherIngredient {
@@ -89,6 +99,8 @@ export interface Meal {
   sortOrder: number
   mealCategoryId?: string
   labelIds: string[]
+  /** Hidden from lists unless Settings "show paused items" is on (always shown in Customize). */
+  paused: boolean
 }
 
 export interface Slot {
@@ -153,6 +165,8 @@ export interface Supplement {
 export interface CareHabit {
   id: string
   name: string
+  /** HH:mm local time */
+  time: string
   icon: string
   imageBlob?: Blob
   sortOrder: number
@@ -192,10 +206,16 @@ export interface BabyProfile {
 }
 
 export interface AppSettings {
+  /** Card/image zoom scale 1–100 (default 25). */
   ingredientsZoom: IngredientsZoom
   showPausedItems: boolean
   moveCompletedTimescopesBelow: boolean
   showSupplementsInFeeding: boolean
+  /**
+   * When on, Feeding auto-combines multiple cooked meals that fall in the
+   * same meal-time window (breakfast, lunch, …).
+   */
+  autoCombineCookedMeals: boolean
   /** How many day columns the Tracker shows (today first). */
   trackerDayCount: TrackerDayCount
   /** When set, that tab opens in customize/reorder mode. */
@@ -203,10 +223,11 @@ export interface AppSettings {
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  ingredientsZoom: 'md',
+  ingredientsZoom: 25,
   showPausedItems: false,
   moveCompletedTimescopesBelow: true,
   showSupplementsInFeeding: true,
+  autoCombineCookedMeals: false,
   trackerDayCount: 7,
   customizeTab: null,
 }
@@ -215,5 +236,36 @@ export const APP_SETTINGS_META_KEY = 'app-settings'
 
 export const TRACKER_DAY_COUNT_OPTIONS: TrackerDayCount[] = [7, 10, 14]
 
+export const INGREDIENTS_ZOOM_MIN = 1
+export const INGREDIENTS_ZOOM_MAX = 100
+
+/** Clamp / coerce zoom; maps legacy sm|md|lg string values. */
+export function normalizeIngredientsZoom(value: unknown): IngredientsZoom {
+  if (value === 'sm') return 15
+  if (value === 'md') return 25
+  if (value === 'lg') return 40
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return DEFAULT_APP_SETTINGS.ingredientsZoom
+  return Math.min(
+    INGREDIENTS_ZOOM_MAX,
+    Math.max(INGREDIENTS_ZOOM_MIN, Math.round(n)),
+  )
+}
+
+/** Image size in rem at the given zoom (25 ≈ prior medium thumb with fuller card fill). */
+export function ingredientImageSizeRem(zoom: IngredientsZoom): number {
+  return (normalizeIngredientsZoom(zoom) / 25) * 5.5
+}
+
+/** Grid column class derived from zoom scale. */
+export function ingredientGridColsClass(zoom: IngredientsZoom): string {
+  const z = normalizeIngredientsZoom(zoom)
+  if (z <= 12) return 'grid-cols-5'
+  if (z <= 20) return 'grid-cols-4'
+  if (z <= 35) return 'grid-cols-3'
+  if (z <= 55) return 'grid-cols-2'
+  return 'grid-cols-1'
+}
+
 /** Dexie schema version (stores + upgrade path). */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 6

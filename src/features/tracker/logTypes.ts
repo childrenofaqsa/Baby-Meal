@@ -53,4 +53,7 @@ export const LOG_TYPE_LABELS: Record<LogType, string> = {
   custom: 'Custom',
 }
 
-export type TrackerTab = 'food' | 'growth' | 'events'
+/** Wake/sleep detail views also surface recent eating for daily-rhythm context. */
+export function showsEatingHistory(type: LogType): boolean {
+  return type === 'wake' || type === 'sleep'
+}

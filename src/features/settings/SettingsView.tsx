@@ -1,11 +1,18 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/components'
-import { TRACKER_DAY_COUNT_OPTIONS, type AppTabId, type IngredientsZoom, type TrackerDayCount } from '@/db'
+import {
+  INGREDIENTS_ZOOM_MAX,
+  INGREDIENTS_ZOOM_MIN,
+  TRACKER_DAY_COUNT_OPTIONS,
+  type AppTabId,
+  type TrackerDayCount,
+} from '@/db'
 import { openTabForCustomize, setAppSettings, useAppSettings } from '@/lib/appSettings'
 import { BackupSection } from './BackupSection'
 import { CategoryManager } from './CategoryManager'
 import { InstallSection } from './InstallSection'
+import { NutrientManager } from './NutrientManager'
 import { SlotManager } from './SlotManager'
 
 const TAB_OPTIONS: { id: AppTabId; label: string; path: string }[] = [
@@ -15,12 +22,6 @@ const TAB_OPTIONS: { id: AppTabId; label: string; path: string }[] = [
   { id: 'feeding', label: 'Feeding', path: '/feeding' },
   { id: 'care', label: 'Care', path: '/care' },
   { id: 'tracker', label: 'Tracker', path: '/tracker' },
-]
-
-const ZOOM_OPTIONS: { id: IngredientsZoom; label: string }[] = [
-  { id: 'sm', label: 'Small' },
-  { id: 'md', label: 'Medium' },
-  { id: 'lg', label: 'Large' },
 ]
 
 export function SettingsView() {
@@ -56,29 +57,27 @@ export function SettingsView() {
           <h2 className="mb-3 text-base font-bold text-ink">Display</h2>
           <div className="space-y-3 rounded-2xl bg-surface p-4 shadow-sm">
             <div>
-              <p className="mb-2 text-sm font-semibold text-ink">Ingredients zoom</p>
-              <div className="flex gap-2">
-                {ZOOM_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => patch({ ingredientsZoom: opt.id })}
-                    className={[
-                      'flex-1 rounded-full px-3 py-2 text-xs font-semibold',
-                      settings.ingredientsZoom === opt.id
-                        ? 'bg-primary text-white'
-                        : 'border border-border bg-lilac-soft text-ink',
-                    ].join(' ')}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-ink">Ingredients zoom</p>
+                <span className="text-xs font-semibold text-muted">{settings.ingredientsZoom}</span>
+              </div>
+              <input
+                type="range"
+                min={INGREDIENTS_ZOOM_MIN}
+                max={INGREDIENTS_ZOOM_MAX}
+                value={settings.ingredientsZoom}
+                onChange={(e) => patch({ ingredientsZoom: Number(e.target.value) })}
+                className="w-full accent-[var(--color-primary)]"
+                aria-label="Ingredients zoom"
+              />
+              <div className="mt-1 flex justify-between text-[10px] text-muted">
+                <span>Out</span>
+                <span>In</span>
               </div>
             </div>
 
             <ToggleRow
               label="Show paused items"
-              description="Paused ingredients stay in their category but stay hidden unless this is on."
               checked={settings.showPausedItems}
               onChange={(showPausedItems) => patch({ showPausedItems })}
             />
@@ -99,11 +98,15 @@ export function SettingsView() {
               onChange={(showSupplementsInFeeding) => patch({ showSupplementsInFeeding })}
             />
 
+            <ToggleRow
+              label="Auto-combine cooked meals"
+              description="In Feeding, merge cooked meals that share a meal-time window instead of combining them manually."
+              checked={settings.autoCombineCookedMeals}
+              onChange={(autoCombineCookedMeals) => patch({ autoCombineCookedMeals })}
+            />
+
             <div className="border-t border-border pt-3">
               <p className="mb-2 text-sm font-semibold text-ink">Tracker day columns</p>
-              <p className="mb-2 text-xs text-muted">
-                How many days the Tracker shows (today first). Also available from Tracker customize.
-              </p>
               <div className="flex gap-2">
                 {TRACKER_DAY_COUNT_OPTIONS.map((n) => (
                   <button
@@ -127,10 +130,6 @@ export function SettingsView() {
 
         <section>
           <h2 className="mb-3 text-base font-bold text-ink">Customize tabs</h2>
-          <p className="mb-3 text-sm text-muted">
-            Open a tab in customize mode to reorder items. Reorder controls live here, not in
-            each tab header.
-          </p>
           <div className="grid grid-cols-2 gap-2">
             {TAB_OPTIONS.map((tab) => (
               <button
@@ -156,6 +155,11 @@ export function SettingsView() {
         </section>
 
         <section>
+          <h2 className="mb-3 text-base font-bold text-ink">Nutrients</h2>
+          <NutrientManager />
+        </section>
+
+        <section>
           <h2 className="mb-3 text-base font-bold text-ink">Backup & Restore</h2>
           <BackupSection />
         </section>
@@ -173,7 +177,7 @@ function ToggleRow({
   onChange,
 }: {
   label: string
-  description: string
+  description?: string
   checked: boolean
   onChange: (value: boolean) => void
 }) {
@@ -187,7 +191,9 @@ function ToggleRow({
       />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink">{label}</span>
-        <span className="mt-0.5 block text-xs text-muted">{description}</span>
+        {description ? (
+          <span className="mt-0.5 block text-xs text-muted">{description}</span>
+        ) : null}
       </span>
     </label>
   )

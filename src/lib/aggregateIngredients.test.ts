@@ -13,6 +13,7 @@ const ingredients = new Map<string, Ingredient>([
       sortOrder: 0,
       paused: false,
       minimized: false,
+      nutrientIds: ['nut-protein'],
     },
   ],
   [
@@ -25,6 +26,7 @@ const ingredients = new Map<string, Ingredient>([
       sortOrder: 1,
       paused: false,
       minimized: false,
+      nutrientIds: ['nut-vegetables', 'nut-vitamin-a'],
     },
   ],
 ])
@@ -41,6 +43,7 @@ const meals: Meal[] = [
     isCustom: false,
     sortOrder: 0,
     labelIds: [],
+    paused: false,
   },
   {
     id: 'm2',
@@ -53,6 +56,7 @@ const meals: Meal[] = [
     isCustom: false,
     sortOrder: 1,
     labelIds: [],
+    paused: false,
   },
 ]
 

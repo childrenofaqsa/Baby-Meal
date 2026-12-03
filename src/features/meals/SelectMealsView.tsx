@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { ChevronLeft } from 'lucide-react'
 import { db } from '@/db'
 import { matchMealsByMainIngredients } from '@/lib/matchMeals'
+import { nutrientsForMeal } from '@/lib/mealNutrients'
 import { useSelectionStore } from '@/stores/selectionStore'
 import { MealListItem } from './MealListItem'
 
@@ -15,6 +16,16 @@ export function SelectMealsView() {
   const setSource = useSelectionStore((s) => s.setSource)
 
   const meals = useLiveQuery(() => db.meals.toArray(), [])
+  const ingredients = useLiveQuery(() => db.ingredients.toArray(), []) ?? []
+  const nutrients = useLiveQuery(() => db.nutrients.orderBy('order').toArray(), []) ?? []
+  const ingredientsById = useMemo(
+    () => new Map(ingredients.map((item) => [item.id, item])),
+    [ingredients],
+  )
+  const nutrientsById = useMemo(
+    () => new Map(nutrients.map((item) => [item.id, item])),
+    [nutrients],
+  )
 
   useEffect(() => {
     if (selectedIngredientIds.length === 0) {
@@ -101,6 +112,7 @@ export function SelectMealsView() {
               meal={meal}
               selected={selectedMealIds.includes(meal.id)}
               onToggle={() => toggleMeal(meal.id)}
+              nutrients={nutrientsForMeal(meal, ingredientsById, nutrientsById)}
             />
           ))
         )}

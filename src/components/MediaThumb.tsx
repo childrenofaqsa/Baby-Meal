@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type SVGProps } from 'react'
+import { useEffect, useState, type ComponentType, type CSSProperties, type SVGProps } from 'react'
 import { UtensilsCrossed } from 'lucide-react'
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { className?: string }>
@@ -7,6 +7,7 @@ interface MediaThumbProps {
   src?: string
   alt?: string
   className?: string
+  style?: CSSProperties
   imgClassName?: string
   icon?: IconComponent
   iconClassName?: string
@@ -18,6 +19,7 @@ export function MediaThumb({
   src,
   alt = '',
   className = 'size-14 rounded-full bg-lilac text-primary',
+  style,
   imgClassName = 'size-full object-cover',
   icon: Icon = UtensilsCrossed,
   iconClassName = 'size-5',
@@ -36,6 +38,7 @@ export function MediaThumb({
   return (
     <span
       className={`relative flex shrink-0 items-center justify-center overflow-hidden ${className}`}
+      style={style}
     >
       {showImage ? (
         <>

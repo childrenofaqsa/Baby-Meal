@@ -10,20 +10,22 @@ import {
 import {
   Check,
   ChartColumn,
-  ChevronDown,
-  Plus,
   SlidersHorizontal,
-  Utensils,
   X,
 } from 'lucide-react'
 import { AppTabHeader } from '@/components'
-import { TRACKER_DAY_COUNT_OPTIONS, db, type LogEntry, type TrackerDayCount } from '@/db'
+import {
+  TRACKER_DAY_COUNT_OPTIONS,
+  db,
+  type CareLog,
+  type LogEntry,
+  type LogType,
+  type TrackerDayCount,
+} from '@/db'
 import { clearCustomizeTab, setAppSettings, useAppSettings } from '@/lib/appSettings'
 import { isDueOn } from '@/features/care/careRecurrence'
-import { GrowthCharts } from './GrowthCharts'
 import { LOG_TYPE_LABELS, QUICK_LOGS } from './logTypes'
-import { QuickLogSheet } from './QuickLogSheet'
-import type { LogType } from '@/db'
+import { LogTypeView } from './LogTypeView'
 
 function fmtTime(iso?: string): string {
   if (!iso) return ''
@@ -34,21 +36,26 @@ function fmtTime(iso?: string): string {
   }
 }
 
-interface FeedRow {
+interface TimelineItem {
   id: string
-  name: string
+  sort: string
   time: string
-  amount?: number
-  unit?: string
+  title: string
+  detail?: string
+}
+
+interface CareRowData {
+  id: string
+  label: string
+  done: boolean
+  at?: string
 }
 
 export function TrackerView() {
   const settings = useAppSettings()
   const dayCount = settings.trackerDayCount
   const [editMode, setEditMode] = useState(false)
-  const [logType, setLogType] = useState<LogType | null>(null)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [chartsOpen, setChartsOpen] = useState(false)
+  const [activeType, setActiveType] = useState<LogType | null>(null)
 
   useEffect(() => {
     if (settings.customizeTab === 'tracker') {
@@ -102,6 +109,18 @@ export function TrackerView() {
     [habits],
   )
 
+  const careByKey = useMemo(() => {
+    const map = new Map<string, CareLog>()
+    for (const log of careLogs) {
+      map.set(`${log.date}:${log.kind}:${log.itemId}`, log)
+    }
+    return map
+  }, [careLogs])
+
+  if (activeType) {
+    return <LogTypeView type={activeType} onBack={() => setActiveType(null)} />
+  }
+
   return (
     <div className="flex min-h-full flex-col">
       <AppTabHeader title="Tracker" icon={ChartColumn} />
@@ -109,11 +128,7 @@ export function TrackerView() {
       <div className="flex flex-col gap-4 py-4">
         {editMode ? (
           <div className="mx-4 rounded-2xl bg-lilac p-3">
-            <p className="text-sm font-semibold text-ink">Customize Tracker</p>
-            <p className="mt-0.5 text-xs text-muted">
-              Choose how many days to show. Today is always first; swipe right for older days.
-            </p>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="flex items-center gap-2">
               {TRACKER_DAY_COUNT_OPTIONS.map((n) => (
                 <button
                   key={n}
@@ -140,58 +155,43 @@ export function TrackerView() {
 
         <div className="flex items-center justify-between px-4">
           <h2 className="text-base font-bold text-ink">Daily log</h2>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setEditMode((v) => !v)}
-              aria-label="Customize days"
-              className="rounded-full bg-lilac p-2 text-primary"
-            >
-              <SlidersHorizontal className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPickerOpen((v) => !v)}
-              className="flex items-center gap-1 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-white shadow-sm"
-            >
-              <Plus className="size-4" />
-              Log
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setEditMode((v) => !v)}
+            aria-label="Customize days"
+            className="rounded-full bg-lilac p-2 text-primary"
+          >
+            <SlidersHorizontal className="size-4" />
+          </button>
         </div>
 
-        {pickerOpen ? (
-          <div className="mx-4 grid grid-cols-4 gap-2">
-            {QUICK_LOGS.map((item) => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.type}
-                  type="button"
-                  onClick={() => {
-                    setLogType(item.type)
-                    setPickerOpen(false)
-                  }}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface px-1 py-3 text-center shadow-sm"
-                >
-                  <span className="flex size-10 items-center justify-center rounded-full bg-lilac text-primary">
-                    <Icon className="size-5" />
-                  </span>
-                  <span className="text-[10px] font-semibold leading-tight text-ink">
-                    {item.label}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
+        <div className="mx-4 grid grid-cols-4 gap-2">
+          {QUICK_LOGS.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.type}
+                type="button"
+                onClick={() => setActiveType(item.type)}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface px-1 py-3 text-center shadow-sm"
+              >
+                <span className="flex size-10 items-center justify-center rounded-full bg-lilac text-primary">
+                  <Icon className="size-5" />
+                </span>
+                <span className="break-words text-[10px] font-semibold leading-tight text-ink">
+                  {item.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
 
         <div className="flex gap-3 overflow-x-auto px-4 pb-2">
           {days.map((day, i) => {
             const date = format(day, 'yyyy-MM-dd')
             const isToday = i === 0
 
-            const feedRows: FeedRow[] = [
+            const timeline: TimelineItem[] = [
               ...plans
                 .filter(
                   (p) =>
@@ -199,43 +199,80 @@ export function TrackerView() {
                     (p.status === 'fed' || p.status === 'feeding') &&
                     !p.combinedFeedingId,
                 )
-                .map((p) => ({
-                  id: p.id,
-                  name: mealName.get(p.mealId) ?? 'Meal',
-                  time: fmtTime(p.servedAt ?? p.serveAt),
-                  amount: p.amount,
-                  unit: p.unit,
-                })),
+                .map((p) => {
+                  const time = fmtTime(p.servedAt ?? p.serveAt)
+                  const amount =
+                    p.amount != null ? `${p.amount}${p.unit ?? ''}` : undefined
+                  return {
+                    id: `plan-${p.id}`,
+                    sort: p.servedAt ?? p.serveAt ?? '',
+                    time,
+                    title: mealName.get(p.mealId) ?? 'Meal',
+                    detail: amount,
+                  }
+                }),
               ...feedings
                 .filter((f) => f.date === date && f.status === 'served')
-                .map((f) => ({
-                  id: f.id,
-                  name: f.name,
-                  time: fmtTime(f.servedAt ?? f.serveAt),
-                  amount: f.amount,
-                  unit: f.unit,
-                })),
-            ].sort((a, b) => a.time.localeCompare(b.time))
+                .map((f) => {
+                  const time = fmtTime(f.servedAt ?? f.serveAt)
+                  const amount =
+                    f.amount != null ? `${f.amount}${f.unit ?? ''}` : undefined
+                  return {
+                    id: `feed-${f.id}`,
+                    sort: f.servedAt ?? f.serveAt ?? '',
+                    time,
+                    title: f.name,
+                    detail: amount,
+                  }
+                }),
+              ...logs
+                .filter((l: LogEntry) => isSameDay(parseISO(l.at), day))
+                .map((l) => {
+                  const bits: string[] = []
+                  if (l.value != null) {
+                    bits.push(`${l.value}${l.unit ? ` ${l.unit}` : ''}`)
+                  }
+                  if (l.description.trim()) bits.push(l.description.trim())
+                  return {
+                    id: `log-${l.id}`,
+                    sort: l.at,
+                    time: fmtTime(l.at),
+                    title: LOG_TYPE_LABELS[l.type],
+                    detail: bits.length ? bits.join(' · ') : undefined,
+                  }
+                }),
+            ].sort((a, b) => a.sort.localeCompare(b.sort))
 
-            const doneSet = new Set(
-              careLogs
-                .filter((c) => c.date === date && c.done)
-                .map((c) => `${c.kind}:${c.itemId}`),
-            )
-            const suppsForDay = sortedSupps.filter((s) => isDueOn(s, day))
-            const habitsForDay = sortedHabits.filter((h) => isDueOn(h, day))
-
-            const measured = logs.filter(
-              (l: LogEntry) =>
-                (l.type === 'height' || l.type === 'weight' || l.type === 'illness') &&
-                isSameDay(parseISO(l.at), day),
-            )
+            const careRows: CareRowData[] = [
+              ...sortedSupps
+                .filter((s) => isDueOn(s, day))
+                .map((s) => {
+                  const log = careByKey.get(`${date}:supplement:${s.id}`)
+                  return {
+                    id: `supp-${s.id}`,
+                    label: s.name,
+                    done: Boolean(log?.done),
+                    at: log?.at,
+                  }
+                }),
+              ...sortedHabits
+                .filter((h) => isDueOn(h, day))
+                .map((h) => {
+                  const log = careByKey.get(`${date}:habit:${h.id}`)
+                  return {
+                    id: `habit-${h.id}`,
+                    label: h.name,
+                    done: Boolean(log?.done),
+                    at: log?.at,
+                  }
+                }),
+            ]
 
             return (
               <section
                 key={date}
                 className={[
-                  'flex w-60 shrink-0 flex-col gap-3 rounded-2xl p-3 shadow-sm',
+                  'flex w-64 shrink-0 flex-col gap-3 rounded-2xl p-3 shadow-sm',
                   isToday ? 'bg-lilac ring-2 ring-primary' : 'bg-surface',
                 ].join(' ')}
               >
@@ -246,112 +283,70 @@ export function TrackerView() {
                   <p className="text-xs text-muted">{format(day, 'MMM d')}</p>
                 </header>
 
-                <div>
-                  <h3 className="mb-1 flex items-center gap-1 text-xs font-bold uppercase text-muted">
-                    <Utensils className="size-3" /> Feeding
-                  </h3>
-                  {feedRows.length === 0 ? (
-                    <p className="text-xs text-muted">No feedings</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {feedRows.map((r) => (
-                        <li key={r.id} className="flex justify-between gap-2 text-sm text-ink">
-                          <span className="truncate">{r.name}</span>
-                          <span className="shrink-0 text-xs text-muted">
-                            {r.amount ? `${r.amount}${r.unit ?? ''} · ` : ''}
-                            {r.time}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                {timeline.length === 0 && careRows.length === 0 ? (
+                  <p className="text-xs text-muted">Nothing logged</p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {timeline.length > 0 ? (
+                      <ul className="space-y-2">
+                        {timeline.map((item) => (
+                          <li key={item.id} className="flex gap-2 text-sm text-ink">
+                            <span className="w-10 shrink-0 pt-0.5 text-xs tabular-nums text-muted">
+                              {item.time || '—'}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="break-words font-medium leading-snug">
+                                {item.title}
+                              </p>
+                              {item.detail ? (
+                                <p className="break-words text-xs leading-snug text-muted">
+                                  {item.detail}
+                                </p>
+                              ) : null}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
 
-                {suppsForDay.length > 0 ? (
-                  <div>
-                    <h3 className="mb-1 text-xs font-bold uppercase text-muted">Supplements</h3>
-                    <ul className="space-y-1">
-                      {suppsForDay.map((s) => (
-                        <DoneRow
-                          key={s.id}
-                          label={s.name}
-                          done={doneSet.has(`supplement:${s.id}`)}
-                        />
-                      ))}
-                    </ul>
+                    {careRows.length > 0 ? (
+                      <ul className="space-y-1.5 border-t border-border/70 pt-2">
+                        {careRows.map((row) => (
+                          <CareTodoRow key={row.id} {...row} />
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
-                ) : null}
-
-                {habitsForDay.length > 0 ? (
-                  <div>
-                    <h3 className="mb-1 text-xs font-bold uppercase text-muted">Habits</h3>
-                    <ul className="space-y-1">
-                      {habitsForDay.map((h) => (
-                        <DoneRow
-                          key={h.id}
-                          label={h.name}
-                          done={doneSet.has(`habit:${h.id}`)}
-                        />
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                {measured.length > 0 ? (
-                  <div>
-                    <h3 className="mb-1 text-xs font-bold uppercase text-muted">Measured</h3>
-                    <ul className="space-y-1">
-                      {measured.map((l) => (
-                        <li key={l.id} className="text-sm text-ink">
-                          <span className="font-semibold">{LOG_TYPE_LABELS[l.type]}</span>
-                          {l.value != null ? `: ${l.value} ${l.unit ?? ''}` : ''}
-                          {l.description ? ` – ${l.description}` : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
+                )}
               </section>
             )
           })}
         </div>
-
-        <section className="px-4">
-          <button
-            type="button"
-            onClick={() => setChartsOpen((v) => !v)}
-            className="flex w-full items-center justify-between rounded-2xl bg-surface px-4 py-3 text-sm font-bold text-ink shadow-sm"
-          >
-            Growth charts
-            <ChevronDown
-              className={['size-4 text-muted transition-transform', chartsOpen ? 'rotate-180' : ''].join(' ')}
-            />
-          </button>
-          {chartsOpen ? (
-            <div className="mt-3">
-              <GrowthCharts logs={logs} show="both" />
-            </div>
-          ) : null}
-        </section>
       </div>
-
-      <QuickLogSheet type={logType} onClose={() => setLogType(null)} />
     </div>
   )
 }
 
-function DoneRow({ label, done }: { label: string; done: boolean }) {
+function CareTodoRow({ label, done, at }: CareRowData) {
+  const time = fmtTime(at)
   return (
-    <li className="flex items-center gap-2 text-sm text-ink">
+    <li className="flex items-start gap-2 text-sm text-ink">
       <span
         className={[
-          'flex size-5 shrink-0 items-center justify-center rounded-full',
+          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full',
           done ? 'bg-primary text-white' : 'bg-lilac text-muted',
         ].join(' ')}
       >
         {done ? <Check className="size-3" /> : <X className="size-3" />}
       </span>
-      <span className={['truncate', done ? '' : 'text-muted'].join(' ')}>{label}</span>
+      <div className="min-w-0 flex-1">
+        <p className={['break-words leading-snug', done ? '' : 'text-muted'].join(' ')}>
+          {label}
+        </p>
+        {time ? (
+          <p className="text-xs tabular-nums text-muted">{time}</p>
+        ) : null}
+      </div>
     </li>
   )
 }

@@ -1,12 +1,17 @@
-import { useState } from 'react'
-import { format, parseISO } from 'date-fns'
+import { useRef, useState } from 'react'
 import { StickyNote } from 'lucide-react'
 import { PhotoPicker, StatusChip } from '@/components'
 import type { AmountUnit, FeedingEntry, Meal, MealStatus, PlanEntry } from '@/db'
 import { db } from '@/db'
-import { MealThumb, StatusSelect, useBlobUrl } from '@/features/planner'
-
-const FEEDING_STATUSES: MealStatus[] = ['cooked', 'feeding', 'fed']
+import { useNow } from '@/lib/useNow'
+import {
+  FEEDING_STATUSES,
+  MealThumb,
+  StatusSelect,
+  getCountdown,
+  useBlobUrl,
+} from '@/features/planner'
+import { serveFeedingEntry, unserveFeedingEntry } from './combineMeals'
 
 interface PlanModeProps {
   mode: 'plan'
@@ -15,6 +20,7 @@ interface PlanModeProps {
   combineMode?: boolean
   combineSelected?: boolean
   onToggleCombine?: () => void
+  onLongPressCombine?: () => void
 }
 
 interface FeedingModeProps {
@@ -35,6 +41,7 @@ export function FeedingCard(props: FeedingCardProps) {
       combineMode={props.combineMode}
       combineSelected={props.combineSelected}
       onToggleCombine={props.onToggleCombine}
+      onLongPressCombine={props.onLongPressCombine}
     />
   )
 }
@@ -45,13 +52,20 @@ function PlanFeedingCard({
   combineMode,
   combineSelected,
   onToggleCombine,
+  onLongPressCombine,
 }: {
   entry: PlanEntry
   meal?: Meal
   combineMode?: boolean
   combineSelected?: boolean
   onToggleCombine?: () => void
+  onLongPressCombine?: () => void
 }) {
+  const now = useNow()
+  const countdown = getCountdown(entry.serveAt, now, {
+    status: entry.status,
+    servedAt: entry.servedAt,
+  })
   const [editingStatus, setEditingStatus] = useState(false)
   const [noteOpen, setNoteOpen] = useState(Boolean(entry.remark))
   const [platesOpen, setPlatesOpen] = useState(
@@ -60,19 +74,54 @@ function PlanFeedingCard({
   const beforeUrl = useBlobUrl(entry.beforePhoto)
   const afterUrl = useBlobUrl(entry.afterPhoto)
   const served = entry.status === 'fed' || Boolean(entry.servedAt)
+  const longPressTimer = useRef<number | null>(null)
+  const lastServeClickAt = useRef(0)
 
-  const serveAtLabel = safeFormat(entry.serveAt, 'MMM d • h:mm a')
-  const servedLabel = entry.servedAt ? safeFormat(entry.servedAt, 'h:mm a') : null
+  const clearLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current)
+      longPressTimer.current = null
+    }
+  }
+
+  const startLongPress = () => {
+    clearLongPress()
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTimer.current = null
+      onLongPressCombine?.()
+    }, 450)
+  }
 
   const serveNow = async () => {
+    lastServeClickAt.current = Date.now()
     await db.planEntries.update(entry.id, {
       servedAt: new Date().toISOString(),
       status: 'fed',
     })
   }
 
+  const unserve = async () => {
+    await db.planEntries
+      .where('id')
+      .equals(entry.id)
+      .modify((row) => {
+        row.status = 'cooked'
+        delete row.servedAt
+      })
+  }
+
   const updateStatus = async (status: MealStatus) => {
-    await db.planEntries.update(entry.id, { status })
+    await db.planEntries
+      .where('id')
+      .equals(entry.id)
+      .modify((row) => {
+        row.status = status
+        if (status === 'fed') {
+          if (!row.servedAt) row.servedAt = new Date().toISOString()
+        } else {
+          delete row.servedAt
+        }
+      })
     setEditingStatus(false)
   }
 
@@ -92,9 +141,19 @@ function PlanFeedingCard({
   return (
     <article
       className={[
-        'rounded-2xl bg-surface p-4 shadow-sm',
+        'rounded-2xl bg-surface p-3 shadow-sm',
         served ? 'ring-2 ring-success/40' : '',
+        combineSelected ? 'ring-2 ring-primary' : '',
       ].join(' ')}
+      onPointerDown={combineMode ? undefined : startLongPress}
+      onPointerUp={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onContextMenu={(event) => {
+        if (!onLongPressCombine) return
+        event.preventDefault()
+        onLongPressCombine()
+      }}
     >
       <div className="flex gap-3">
         {combineMode ? (
@@ -118,10 +177,10 @@ function PlanFeedingCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-xs text-muted">{serveAtLabel}</p>
-              <h3 className="truncate text-lg font-bold text-ink">
+              <h3 className="truncate font-semibold text-ink">
                 {meal?.name ?? 'Unknown meal'}
               </h3>
+              <p className="text-xs text-muted">Serve {countdown.absolute}</p>
             </div>
             <button
               type="button"
@@ -132,15 +191,18 @@ function PlanFeedingCard({
               <StatusChip status={entry.status} />
             </button>
           </div>
-          {servedLabel ? (
-            <p className="mt-1 text-xs font-medium text-success">Served {servedLabel}</p>
-          ) : null}
+          <p
+            className={`mt-1 text-sm font-semibold ${
+              countdown.overdue ? 'text-danger' : 'text-primary'
+            }`}
+          >
+            {countdown.label}
+          </p>
         </div>
       </div>
 
       {editingStatus ? (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="mb-2 text-xs font-medium text-muted">Status</p>
           <StatusSelect
             value={entry.status}
             onChange={updateStatus}
@@ -152,10 +214,22 @@ function PlanFeedingCard({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => void serveNow()}
-          className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-dark"
+          onClick={() => {
+            if (!served) void serveNow()
+          }}
+          onDoubleClick={(event) => {
+            event.preventDefault()
+            if (served && Date.now() - lastServeClickAt.current > 450) void unserve()
+          }}
+          className={[
+            'rounded-full px-3 py-1.5 text-xs font-semibold',
+            served
+              ? 'border border-success bg-green-50 text-success'
+              : 'bg-primary text-white hover:bg-primary-dark',
+          ].join(' ')}
+          title={served ? 'Double-tap to undo serve' : undefined}
         >
-          Serve now
+          {served ? 'Served' : 'Serve now'}
         </button>
         <button
           type="button"
@@ -182,7 +256,6 @@ function PlanFeedingCard({
             key={`${entry.id}-note-${entry.remark}`}
             defaultValue={entry.remark}
             rows={3}
-            placeholder="Write a note…"
             onBlur={(event) => void updateRemark(event.target.value.trim())}
             className="w-full resize-none rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
           />
@@ -198,7 +271,6 @@ function PlanFeedingCard({
             min={0}
             step="any"
             defaultValue={entry.amount ?? ''}
-            placeholder="0"
             onBlur={(event) => {
               const raw = event.target.value.trim()
               const amount = raw === '' ? undefined : Number(raw)
@@ -244,6 +316,11 @@ function PlanFeedingCard({
 }
 
 function UnplannedCard({ entry }: { entry: FeedingEntry }) {
+  const now = useNow()
+  const countdown = getCountdown(entry.serveAt, now, {
+    status: entry.status === 'served' ? 'fed' : undefined,
+    servedAt: entry.servedAt,
+  })
   const [noteOpen, setNoteOpen] = useState(Boolean(entry.note))
   const [platesOpen, setPlatesOpen] = useState(
     Boolean(entry.beforePhoto || entry.afterPhoto),
@@ -251,39 +328,56 @@ function UnplannedCard({ entry }: { entry: FeedingEntry }) {
   const beforeUrl = useBlobUrl(entry.beforePhoto)
   const afterUrl = useBlobUrl(entry.afterPhoto)
   const served = entry.status === 'served'
+  const lastServeClickAt = useRef(0)
 
   const serveNow = async () => {
-    await db.feedingEntries.update(entry.id, {
-      status: 'served',
-      servedAt: new Date().toISOString(),
-    })
+    lastServeClickAt.current = Date.now()
+    await serveFeedingEntry(entry)
+  }
+
+  const unserve = async () => {
+    await unserveFeedingEntry(entry)
   }
 
   return (
     <article
       className={[
-        'rounded-2xl bg-surface p-4 shadow-sm',
+        'rounded-2xl bg-surface p-3 shadow-sm',
         served ? 'ring-2 ring-success/40' : '',
       ].join(' ')}
     >
       <div className="min-w-0">
-        <p className="text-xs text-muted">{safeFormat(entry.serveAt, 'MMM d • h:mm a')}</p>
-        <h3 className="text-lg font-bold text-ink">{entry.name}</h3>
+        <h3 className="font-semibold text-ink">{entry.name}</h3>
+        <p className="text-xs text-muted">Serve {countdown.absolute}</p>
         {entry.type ? <p className="text-xs text-muted">{entry.type}</p> : null}
-        {entry.servedAt ? (
-          <p className="mt-1 text-xs font-medium text-success">
-            Served {safeFormat(entry.servedAt, 'h:mm a')}
-          </p>
-        ) : null}
+        <p
+          className={`mt-1 text-sm font-semibold ${
+            countdown.overdue ? 'text-danger' : 'text-primary'
+          }`}
+        >
+          {countdown.label}
+        </p>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => void serveNow()}
-          className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white"
+          onClick={() => {
+            if (!served) void serveNow()
+          }}
+          onDoubleClick={(event) => {
+            event.preventDefault()
+            if (served && Date.now() - lastServeClickAt.current > 450) void unserve()
+          }}
+          className={[
+            'rounded-full px-3 py-1.5 text-xs font-semibold',
+            served
+              ? 'border border-success bg-green-50 text-success'
+              : 'bg-primary text-white',
+          ].join(' ')}
+          title={served ? 'Double-tap to undo serve' : undefined}
         >
-          Serve now
+          {served ? 'Served' : 'Serve now'}
         </button>
         <button
           type="button"
@@ -307,7 +401,6 @@ function UnplannedCard({ entry }: { entry: FeedingEntry }) {
           key={`${entry.id}-note`}
           defaultValue={entry.note}
           rows={3}
-          placeholder="Write a note…"
           onBlur={(event) =>
             void db.feedingEntries.update(entry.id, { note: event.target.value.trim() })
           }
@@ -331,12 +424,4 @@ function UnplannedCard({ entry }: { entry: FeedingEntry }) {
       ) : null}
     </article>
   )
-}
-
-function safeFormat(value: string, pattern: string): string {
-  try {
-    return format(parseISO(value), pattern)
-  } catch {
-    return value
-  }
 }

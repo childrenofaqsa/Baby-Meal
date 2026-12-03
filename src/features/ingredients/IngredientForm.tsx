@@ -27,8 +27,10 @@ function IngredientFormFields({
   onClose: () => void
 }) {
   const categories = useLiveQuery(() => db.categories.orderBy('order').toArray(), []) ?? []
+  const nutrients = useLiveQuery(() => db.nutrients.orderBy('order').toArray(), []) ?? []
   const [name, setName] = useState(ingredient?.name ?? '')
   const [categoryId, setCategoryId] = useState(ingredient?.categoryId ?? '')
+  const [nutrientIds, setNutrientIds] = useState<string[]>(ingredient?.nutrientIds ?? [])
   const [imageBlob, setImageBlob] = useState<Blob | undefined>(ingredient?.imageBlob)
   const [clearRemoteImage, setClearRemoteImage] = useState(false)
   const [paused, setPaused] = useState(ingredient?.paused ?? false)
@@ -45,6 +47,12 @@ function IngredientFormFields({
     clearRemoteImage ? undefined : ingredient?.imageUrl,
     imageBlob ?? (clearRemoteImage ? undefined : ingredient?.imageBlob),
   )
+
+  const toggleNutrient = (id: string) => {
+    setNutrientIds((prev) =>
+      prev.includes(id) ? prev.filter((n) => n !== id) : [...prev, id],
+    )
+  }
 
   const handlePick = async (file: File) => {
     try {
@@ -75,6 +83,7 @@ function IngredientFormFields({
           name: trimmed,
           categoryId,
           paused,
+          nutrientIds,
         }
         if (imageBlob) {
           patch.imageBlob = imageBlob
@@ -96,6 +105,7 @@ function IngredientFormFields({
           sortOrder: maxOrder + 1,
           paused,
           minimized: false,
+          nutrientIds,
         })
       }
       onClose()
@@ -142,6 +152,34 @@ function IngredientFormFields({
 
       <PhotoPicker label="Image" previewUrl={previewUrl} onPick={(file) => void handlePick(file)} />
 
+      <div>
+        <span className="mb-1.5 block text-xs font-medium text-muted">Nutrients</span>
+        <div className="flex flex-wrap gap-1.5">
+          {nutrients.map((nutrient) => {
+            const active = nutrientIds.includes(nutrient.id)
+            return (
+              <button
+                key={nutrient.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleNutrient(nutrient.id)}
+                className={[
+                  'rounded-full px-2.5 py-1 text-xs font-semibold',
+                  active
+                    ? 'bg-primary text-white'
+                    : 'border border-border bg-lilac-soft text-ink',
+                ].join(' ')}
+              >
+                {nutrient.name}
+              </button>
+            )
+          })}
+        </div>
+        {nutrients.length === 0 ? (
+          <p className="mt-1 text-xs text-muted">Add nutrients in Settings first.</p>
+        ) : null}
+      </div>
+
       <label className="flex items-center gap-2 text-sm text-ink">
         <input
           type="checkbox"
@@ -149,7 +187,7 @@ function IngredientFormFields({
           onChange={(e) => setPaused(e.target.checked)}
           className="size-4 accent-[var(--color-primary)]"
         />
-        Paused (hidden unless Settings shows paused items)
+        Paused
       </label>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}

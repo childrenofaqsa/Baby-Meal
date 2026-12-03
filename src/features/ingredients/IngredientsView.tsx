@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
-import { GripVertical, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { AppTabHeader, SortableGrid } from '@/components'
-import { db, type Ingredient } from '@/db'
+import {
+  db,
+  ingredientGridColsClass,
+  ingredientImageSizeRem,
+  type Ingredient,
+} from '@/db'
 import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { useSelectionStore } from '@/stores/selectionStore'
 import { CategoryChips } from './CategoryChips'
 import { IngredientCard } from './IngredientCard'
 import { IngredientForm } from './IngredientForm'
-
-const ZOOM_COLS: Record<'sm' | 'md' | 'lg', string> = {
-  sm: 'grid-cols-4',
-  md: 'grid-cols-3',
-  lg: 'grid-cols-2',
-}
 
 export function IngredientsView() {
   const navigate = useNavigate()
@@ -45,7 +44,8 @@ export function IngredientsView() {
   const clearMeals = useSelectionStore((s) => s.clearMeals)
 
   const sortedCategories = useMemo(() => categories ?? [], [categories])
-  const gridClass = `grid ${ZOOM_COLS[settings.ingredientsZoom]} gap-3`
+  const imageSizeRem = ingredientImageSizeRem(settings.ingredientsZoom)
+  const gridClass = `grid ${ingredientGridColsClass(settings.ingredientsZoom)} gap-3`
 
   const visible = useMemo(() => {
     const list = [...(ingredients ?? [])]
@@ -56,7 +56,8 @@ export function IngredientsView() {
 
     const q = query.trim().toLowerCase()
     return list.filter((item) => {
-      if (!settings.showPausedItems && item.paused) return false
+      // Customize (reorder) always includes paused items.
+      if (!reorderMode && !settings.showPausedItems && item.paused) return false
       if (categoryId !== 'all' && item.categoryId !== categoryId) return false
       if (q && !item.name.toLowerCase().includes(q)) return false
       return true
@@ -95,8 +96,9 @@ export function IngredientsView() {
     await persistOrder(next)
   }
 
-  const toggleFavorite = async (ingredient: Ingredient) => {
-    await db.ingredients.update(ingredient.id, { favorite: !ingredient.favorite })
+  const openEdit = (ingredient: Ingredient) => {
+    setEditing(ingredient)
+    setFormOpen(true)
   }
 
   const goToMatchingMeals = () => {
@@ -132,7 +134,7 @@ export function IngredientsView() {
             onClick={() => setReorderMode(false)}
             className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
           >
-            Done reordering
+            Done
           </button>
         ) : null}
       </div>
@@ -145,13 +147,6 @@ export function IngredientsView() {
           if (id !== 'all') setReorderMode(false)
         }}
       />
-
-      {reorderMode ? (
-        <p className="flex items-center gap-1.5 px-4 pb-2 text-xs text-muted">
-          <GripVertical className="size-3.5" />
-          Drag cards to change order
-        </p>
-      ) : null}
 
       <div className="flex-1 space-y-5 px-4 pb-4">
         {isLoading ? (
@@ -169,12 +164,8 @@ export function IngredientsView() {
                         ingredient={ingredient}
                         selected={selectedIngredientIds.includes(ingredient.id)}
                         reorderMode={false}
+                        imageSizeRem={imageSizeRem}
                         onToggleSelect={() => toggleIngredient(ingredient.id)}
-                        onToggleFavorite={() => void toggleFavorite(ingredient)}
-                        onEdit={() => {
-                          setEditing(ingredient)
-                          setFormOpen(true)
-                        }}
                       />
                     ))}
                   </div>
@@ -191,12 +182,9 @@ export function IngredientsView() {
                     ingredient={ingredient}
                     selected={selectedIngredientIds.includes(ingredient.id)}
                     reorderMode={reorderMode}
+                    imageSizeRem={imageSizeRem}
                     onToggleSelect={() => toggleIngredient(ingredient.id)}
-                    onToggleFavorite={() => void toggleFavorite(ingredient)}
-                    onEdit={() => {
-                      setEditing(ingredient)
-                      setFormOpen(true)
-                    }}
+                    onEdit={reorderMode ? () => openEdit(ingredient) : undefined}
                   />
                 )}
               />

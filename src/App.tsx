@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '@/components'
-import { initDb, seedDemoPlan } from '@/db'
+import { initDb, maybeRunAutoBackup, seedDemoPlan } from '@/db'
 import { migrateTrackerDayCountSetting } from '@/lib/appSettings'
+import { requestPersistentStorage } from '@/lib/persistentStorage'
 import {
   BabyPage,
   CarePage,
@@ -25,11 +26,15 @@ export default function App() {
     initDb()
       .then(async () => {
         await migrateTrackerDayCountSetting()
+        // Best-effort: reduce IndexedDB eviction risk across PWA updates.
+        void requestPersistentStorage()
         const params = new URLSearchParams(window.location.search)
         if (params.has('demo')) {
           await seedDemoPlan()
         }
         if (!cancelled) setReady(true)
+        // After UI is ready, write due automatic backups without blocking first paint.
+        void maybeRunAutoBackup()
       })
       .catch((err: unknown) => {
         if (!cancelled) {
