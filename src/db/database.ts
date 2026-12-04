@@ -219,6 +219,30 @@ export class BabyMealDB extends Dexie {
 
 export const db = new BabyMealDB()
 
+db.on('versionchange', () => {
+  db.close()
+  location.reload()
+  return false
+})
+
+db.on('blocked', () => {
+  alert('Close other tabs of this app to finish the update.')
+})
+
+/** Deepest one-line message from nested Dexie/DOM errors — never a stack. */
+export function dbErrorMessage(err: unknown): string {
+  let current: unknown = err
+  let message = 'Failed to open database'
+  while (current != null && typeof current === 'object') {
+    const obj = current as { message?: unknown; inner?: unknown; cause?: unknown }
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      message = obj.message.split('\n')[0]!.trim()
+    }
+    current = obj.inner ?? obj.cause ?? null
+  }
+  return message
+}
+
 let initPromise: Promise<void> | null = null
 
 export async function initDb(): Promise<void> {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '@/components'
-import { initDb, maybeRunAutoBackup, seedDemoPlan } from '@/db'
+import { dbErrorMessage, initDb, maybeRunAutoBackup, seedDemoPlan } from '@/db'
 import { migrateTrackerDayCountSetting } from '@/lib/appSettings'
 import { requestPersistentStorage } from '@/lib/persistentStorage'
 import {
@@ -37,9 +37,7 @@ export default function App() {
         void maybeRunAutoBackup()
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to open database')
-        }
+        if (!cancelled) setError(dbErrorMessage(err))
       })
     return () => {
       cancelled = true

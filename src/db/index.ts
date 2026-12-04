@@ -1,4 +1,4 @@
-export { db, initDb, BabyMealDB } from './database'
+export { db, dbErrorMessage, initDb, BabyMealDB } from './database'
 export {
   AUTO_BACKUP_ENABLED_META_KEY,
   AUTO_BACKUP_INTERVAL_HOURS_META_KEY,
