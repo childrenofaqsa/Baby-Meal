@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router'
-import { Plus } from 'lucide-react'
+import { Plus, SlidersHorizontal } from 'lucide-react'
 import { AppTabHeader, SortableGrid } from '@/components'
 import { db, type Meal, type Nutrient } from '@/db'
+import { MealCategoryManager } from '@/features/settings'
 import { clearCustomizeTab, useAppSettings } from '@/lib/appSettings'
 import { nutrientsForMeal } from '@/lib/mealNutrients'
 import { useSelectionStore } from '@/stores/selectionStore'
@@ -15,6 +16,7 @@ export function MealsView() {
   const settings = useAppSettings()
   const [query, setQuery] = useState('')
   const [reorderMode, setReorderMode] = useState(false)
+  const [manageTypesOpen, setManageTypesOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editingMealId, setEditingMealId] = useState<string | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string | 'all'>('all')
@@ -29,13 +31,26 @@ export function MealsView() {
   const meals = useLiveQuery(() => db.meals.toArray(), [])
   const ingredients = useLiveQuery(() => db.ingredients.toArray(), []) ?? []
   const nutrients = useLiveQuery(() => db.nutrients.orderBy('order').toArray(), []) ?? []
-  const mealCategories =
-    useLiveQuery(() => db.mealCategories.orderBy('order').toArray(), []) ?? []
+  const mealCategoriesLive = useLiveQuery(
+    () => db.mealCategories.orderBy('order').toArray(),
+    [],
+  )
+  const mealCategories = useMemo(() => mealCategoriesLive ?? [], [mealCategoriesLive])
   const mealLabels = useLiveQuery(() => db.mealLabels.orderBy('order').toArray(), []) ?? []
   const isLoading = meals === undefined
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
   const toggleMeal = useSelectionStore((s) => s.toggleMeal)
   const setSource = useSelectionStore((s) => s.setSource)
+
+  useEffect(() => {
+    if (
+      categoryFilter !== 'all' &&
+      mealCategoriesLive !== undefined &&
+      !mealCategoriesLive.some((c) => c.id === categoryFilter)
+    ) {
+      setCategoryFilter('all')
+    }
+  }, [categoryFilter, mealCategoriesLive])
 
   const ingredientsById = useMemo(
     () => new Map(ingredients.map((item) => [item.id, item])),
@@ -112,7 +127,7 @@ export function MealsView() {
         searchPlaceholder="Search meals"
       />
 
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
         <button
           type="button"
           onClick={() => {
@@ -125,15 +140,44 @@ export function MealsView() {
           Add meal
         </button>
         {reorderMode ? (
-          <button
-            type="button"
-            onClick={() => setReorderMode(false)}
-            className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
-          >
-            Done reordering
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setManageTypesOpen((prev) => !prev)}
+              aria-expanded={manageTypesOpen}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold',
+                manageTypesOpen
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-border bg-surface text-ink',
+              ].join(' ')}
+            >
+              <SlidersHorizontal className="size-3.5" />
+              Manage meal types
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReorderMode(false)
+                setManageTypesOpen(false)
+              }}
+              className="rounded-full border border-border bg-surface px-3 py-2 text-xs font-semibold text-ink"
+            >
+              Done
+            </button>
+          </div>
         ) : null}
       </div>
+
+      {reorderMode && manageTypesOpen ? (
+        <div className="mx-4 mt-3 rounded-2xl border border-border bg-lilac-soft/70 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink">Meal types</h2>
+            <span className="text-[11px] text-muted">Drag or use arrows to sort</span>
+          </div>
+          <MealCategoryManager />
+        </div>
+      ) : null}
 
       {mealCategories.length > 0 ? (
         <div className="flex gap-2 overflow-x-auto px-4 pt-3">
@@ -183,6 +227,7 @@ export function MealsView() {
                     selected={selectedMealIds.includes(meal.id)}
                     onToggle={() => undefined}
                     showCheckbox={false}
+                    showLabels={settings.showMealLabels}
                     labels={labelsFor(meal)}
                     nutrients={nutrientsFor(meal)}
                   />
@@ -201,6 +246,7 @@ export function MealsView() {
                       setEditingMealId(meal.id)
                       setFormOpen(true)
                     }}
+                    showLabels={settings.showMealLabels}
                     labels={labelsFor(meal)}
                     nutrients={nutrientsFor(meal)}
                   />

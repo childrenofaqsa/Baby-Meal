@@ -4,6 +4,7 @@ import { PhotoPicker, Sheet } from '@/components'
 import { db, type Ingredient } from '@/db'
 import { compressImage } from '@/lib/imageCompress'
 import { useMediaUrl } from '@/lib/useMediaUrl'
+import { useSelectionStore } from '@/stores/selectionStore'
 
 interface IngredientFormProps {
   open: boolean
@@ -70,7 +71,7 @@ function IngredientFormFields({
       setError('Name is required.')
       return
     }
-    if (!categoryId) {
+    if (categories.length > 0 && !categoryId) {
       setError('Pick a type / category.')
       return
     }
@@ -118,10 +119,16 @@ function IngredientFormFields({
 
   const handleDelete = async () => {
     if (!ingredient) return
-    if (!window.confirm(`Remove “${ingredient.name}”?`)) return
+    if (!window.confirm(`Delete “${ingredient.name}”?`)) return
     await db.ingredients.delete(ingredient.id)
+    const { selectedIngredientIds, setSelectedIngredientIds } = useSelectionStore.getState()
+    if (selectedIngredientIds.includes(ingredient.id)) {
+      setSelectedIngredientIds(selectedIngredientIds.filter((id) => id !== ingredient.id))
+    }
     onClose()
   }
+
+  const hasCurrentCategory = categories.some((cat) => cat.id === categoryId)
 
   return (
     <div className="space-y-4">
@@ -132,6 +139,7 @@ function IngredientFormFields({
           onChange={(e) => setCategoryId(e.target.value)}
           className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm text-ink outline-none focus:border-primary"
         >
+          {!hasCurrentCategory ? <option value="">Uncategorized</option> : null}
           {categories.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.name}

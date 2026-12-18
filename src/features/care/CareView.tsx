@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { format } from 'date-fns'
 import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronDown,
-  ChevronRight,
+  Clock,
   HeartHandshake,
+  Pencil,
   Plus,
 } from 'lucide-react'
 import { AppTabHeader } from '@/components'
@@ -21,7 +21,7 @@ import { formatRecurrenceLabel, isDueOn } from './careRecurrence'
 
 type Item = Supplement | CareHabit
 
-type FolderId = 'today' | 'supplements' | 'habits'
+type ColumnId = 'today' | 'supplements' | 'habits'
 
 function itemTime(kind: CareKind, item: Item): string {
   if (kind === 'supplement') return (item as Supplement).time || '08:00'
@@ -37,11 +37,7 @@ export function CareView() {
   const [query, setQuery] = useState('')
   const [reorder, setReorder] = useState(false)
   const [form, setForm] = useState<{ kind: CareKind; item: Item | null } | null>(null)
-  const [openFolders, setOpenFolders] = useState<Record<FolderId, boolean>>({
-    today: true,
-    supplements: false,
-    habits: false,
-  })
+  const [activeColumn, setActiveColumn] = useState<ColumnId>('today')
   const today = format(new Date(), 'yyyy-MM-dd')
 
   const supplements = useLiveQuery(() => db.supplements.orderBy('sortOrder').toArray(), []) ?? []
@@ -53,7 +49,7 @@ export function CareView() {
     if (settings.customizeTab === 'care' && !customizeHandled.current) {
       customizeHandled.current = true
       setReorder(true)
-      setOpenFolders({ today: true, supplements: true, habits: true })
+      setActiveColumn((prev) => (prev === 'today' ? 'supplements' : prev))
       void clearCustomizeTab()
     }
   }, [settings.customizeTab])
@@ -99,6 +95,11 @@ export function CareView() {
     )
   }, [todaySupps, todayHabits])
 
+  const todayDoneCount = useMemo(
+    () => todayItems.filter(({ kind, item }) => isCareDone(logs, kind, item.id)).length,
+    [todayItems, logs],
+  )
+
   const folderSupps = useMemo(() => {
     const list = [...visibleSupps]
     if (reorder) return list
@@ -126,9 +127,30 @@ export function CareView() {
     })
   }
 
-  const toggleFolder = (id: FolderId) => {
-    setOpenFolders((prev) => ({ ...prev, [id]: !prev[id] }))
-  }
+  const allTodayDone = todayItems.length > 0 && todayDoneCount === todayItems.length
+  const columns: {
+    id: ColumnId
+    label: string
+    badge: string
+    badgeDone?: boolean
+  }[] = [
+    {
+      id: 'today',
+      label: 'Today',
+      badge: todayItems.length > 0 ? `${todayDoneCount}/${todayItems.length}` : '0',
+      badgeDone: allTodayDone,
+    },
+    {
+      id: 'supplements',
+      label: 'Supplements',
+      badge: String(folderSupps.length),
+    },
+    {
+      id: 'habits',
+      label: 'Habits',
+      badge: String(folderHabits.length),
+    },
+  ]
 
   return (
     <div className="pb-24">
@@ -139,29 +161,76 @@ export function CareView() {
         searchQuery={query}
         onSearchChange={setQuery}
       />
-      <div className="space-y-3 px-4 pt-4">
+
+      <div
+        role="tablist"
+        aria-label="Care columns"
+        className="sticky top-0 z-10 grid grid-cols-3 border-b border-border bg-surface shadow-xs"
+      >
+        {columns.map((col) => {
+          const active = activeColumn === col.id
+          return (
+            <button
+              key={col.id}
+              id={`care-tab-${col.id}`}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              aria-controls={`care-panel-${col.id}`}
+              onClick={() => setActiveColumn(col.id)}
+              className={`flex items-center justify-center gap-1.5 border-b-2 px-2 py-3 text-sm transition-colors ${
+                active
+                  ? 'border-primary bg-lilac-soft/60 font-bold text-primary'
+                  : 'border-transparent font-medium text-muted hover:text-ink'
+              }`}
+            >
+              <span className="truncate">{col.label}</span>
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  col.badgeDone
+                    ? 'bg-success/15 text-success'
+                    : active
+                      ? 'bg-primary/15 text-primary'
+                      : 'bg-lilac-soft text-muted'
+                }`}
+              >
+                {col.badge}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        id={`care-panel-${activeColumn}`}
+        role="tabpanel"
+        aria-labelledby={`care-tab-${activeColumn}`}
+        className="space-y-3 px-4 pt-4"
+      >
         {reorder ? (
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-lilac px-3.5 py-2.5">
+            <p className="text-xs font-medium text-ink">
+              {activeColumn === 'today'
+                ? 'Switch to Supplements or Habits to reorder items.'
+                : 'Use arrows to reorder items.'}
+            </p>
             <button
               type="button"
               onClick={() => setReorder(false)}
-              className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white"
+              className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white"
             >
               Done
             </button>
           </div>
         ) : null}
 
-        <CareFolder
-          title="Today"
-          open={openFolders.today}
-          count={todayItems.length}
-          onToggle={() => toggleFolder('today')}
-        >
-          {todayItems.length === 0 ? (
-            <p className="px-1 py-2 text-sm text-muted">Nothing due today.</p>
+        {activeColumn === 'today' ? (
+          todayItems.length === 0 ? (
+            <div className="rounded-2xl bg-surface p-6 text-center shadow-sm">
+              <p className="text-sm text-muted">Nothing due today.</p>
+            </div>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {todayItems.map(({ kind, item }) => (
                 <CareRow
                   key={`${kind}:${item.id}`}
@@ -177,85 +246,86 @@ export function CareView() {
                 />
               ))}
             </ul>
-          )}
-        </CareFolder>
+          )
+        ) : null}
 
-        <CareFolder
-          title="Supplements"
-          open={openFolders.supplements}
-          count={folderSupps.length}
-          onToggle={() => toggleFolder('supplements')}
-          action={
-            <button
-              type="button"
-              onClick={() => setForm({ kind: 'supplement', item: null })}
-              aria-label="Add supplement"
-              className="flex size-8 items-center justify-center rounded-full bg-primary text-white shadow-sm"
-            >
-              <Plus className="size-4" />
-            </button>
-          }
-        >
-          {folderSupps.length === 0 ? (
-            <p className="px-1 py-2 text-sm text-muted">No supplements.</p>
-          ) : (
-            <ul className="space-y-2">
-              {folderSupps.map((item, i) => (
-                <CareRow
-                  key={item.id}
-                  kind="supplement"
-                  item={item}
-                  done={isCareDone(logs, 'supplement', item.id)}
-                  reorder={reorder}
-                  canUp={i > 0}
-                  canDown={i < folderSupps.length - 1}
-                  onToggle={() => toggle('supplement', item.id)}
-                  onEdit={() => setForm({ kind: 'supplement', item })}
-                  onMove={(dir) => void move('supplement', folderSupps, i, dir)}
-                />
-              ))}
-            </ul>
-          )}
-        </CareFolder>
+        {activeColumn === 'supplements' ? (
+          <>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setForm({ kind: 'supplement', item: null })}
+                aria-label="Add supplement"
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-sm"
+              >
+                <Plus className="size-4" />
+                Add supplement
+              </button>
+            </div>
+            {folderSupps.length === 0 ? (
+              <div className="rounded-2xl bg-surface p-6 text-center shadow-sm">
+                <p className="text-sm text-muted">No supplements.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2.5">
+                {folderSupps.map((item, i) => (
+                  <CareRow
+                    key={item.id}
+                    kind="supplement"
+                    item={item}
+                    done={isCareDone(logs, 'supplement', item.id)}
+                    reorder={reorder}
+                    canUp={i > 0}
+                    canDown={i < folderSupps.length - 1}
+                    onToggle={() => toggle('supplement', item.id)}
+                    onEdit={() => setForm({ kind: 'supplement', item })}
+                    onMove={(dir) => void move('supplement', folderSupps, i, dir)}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        ) : null}
 
-        <CareFolder
-          title="Habits"
-          open={openFolders.habits}
-          count={folderHabits.length}
-          onToggle={() => toggleFolder('habits')}
-          action={
-            <button
-              type="button"
-              onClick={() => setForm({ kind: 'habit', item: null })}
-              aria-label="Add habit"
-              className="flex size-8 items-center justify-center rounded-full bg-primary text-white shadow-sm"
-            >
-              <Plus className="size-4" />
-            </button>
-          }
-        >
-          {folderHabits.length === 0 ? (
-            <p className="px-1 py-2 text-sm text-muted">No habits.</p>
-          ) : (
-            <ul className="space-y-2">
-              {folderHabits.map((item, i) => (
-                <CareRow
-                  key={item.id}
-                  kind="habit"
-                  item={item}
-                  done={isCareDone(logs, 'habit', item.id)}
-                  reorder={reorder}
-                  canUp={i > 0}
-                  canDown={i < folderHabits.length - 1}
-                  onToggle={() => toggle('habit', item.id)}
-                  onEdit={() => setForm({ kind: 'habit', item })}
-                  onMove={(dir) => void move('habit', folderHabits, i, dir)}
-                />
-              ))}
-            </ul>
-          )}
-        </CareFolder>
+        {activeColumn === 'habits' ? (
+          <>
+            <div className="flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setForm({ kind: 'habit', item: null })}
+                aria-label="Add habit"
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-sm"
+              >
+                <Plus className="size-4" />
+                Add habit
+              </button>
+            </div>
+            {folderHabits.length === 0 ? (
+              <div className="rounded-2xl bg-surface p-6 text-center shadow-sm">
+                <p className="text-sm text-muted">No habits.</p>
+              </div>
+            ) : (
+              <ul className="space-y-2.5">
+                {folderHabits.map((item, i) => (
+                  <CareRow
+                    key={item.id}
+                    kind="habit"
+                    item={item}
+                    done={isCareDone(logs, 'habit', item.id)}
+                    reorder={reorder}
+                    canUp={i > 0}
+                    canDown={i < folderHabits.length - 1}
+                    onToggle={() => toggle('habit', item.id)}
+                    onEdit={() => setForm({ kind: 'habit', item })}
+                    onMove={(dir) => void move('habit', folderHabits, i, dir)}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        ) : null}
       </div>
+
       <CareItemForm
         open={form != null}
         kind={form?.kind ?? 'supplement'}
@@ -263,44 +333,6 @@ export function CareView() {
         onClose={() => setForm(null)}
       />
     </div>
-  )
-}
-
-function CareFolder({
-  title,
-  open,
-  count,
-  onToggle,
-  action,
-  children,
-}: {
-  title: string
-  open: boolean
-  count: number
-  onToggle: () => void
-  action?: ReactNode
-  children: ReactNode
-}) {
-  const Chevron = open ? ChevronDown : ChevronRight
-  return (
-    <section className="rounded-2xl bg-surface shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2.5">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        >
-          <Chevron className="size-4 shrink-0 text-primary" aria-hidden />
-          <h2 className="text-sm font-bold text-ink">{title}</h2>
-          <span className="rounded-full bg-lilac-soft px-2 py-0.5 text-xs font-semibold text-primary">
-            {count}
-          </span>
-        </button>
-        {action}
-      </div>
-      {open ? <div className="space-y-2 border-t border-border px-3 pb-3 pt-3">{children}</div> : null}
-    </section>
   )
 }
 
@@ -333,7 +365,7 @@ function CareRow({
   const paused = sup?.paused ?? false
   const time = itemTime(kind, item)
   const recurrenceLabel = formatRecurrenceLabel(item)
-  const subtitle = [
+  const details = [
     paused ? 'Paused' : null,
     kind === 'supplement' ? (sup?.amount || null) : null,
     recurrenceLabel,
@@ -360,7 +392,7 @@ function CareRow({
 
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl bg-lilac-soft p-3 ${
+      className={`flex items-center gap-3 rounded-2xl bg-surface p-3.5 shadow-sm ${
         paused ? 'opacity-60' : ''
       }`}
     >
@@ -379,15 +411,30 @@ function CareRow({
         }}
       >
         <p
-          className={`truncate text-sm text-ink ${done && !reorder ? 'line-through opacity-70' : ''}`}
+          className={`truncate text-lg font-semibold leading-snug text-ink ${
+            done && !reorder ? 'line-through opacity-65' : ''
+          }`}
         >
-          <span className="font-bold tabular-nums">{time}</span>
-          <span className="font-semibold"> {item.name}</span>
+          {item.name}
         </p>
-        {subtitle ? <p className="truncate text-xs text-muted">{subtitle}</p> : null}
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lilac-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
+            <Clock className="size-3" aria-hidden />
+            {time}
+          </span>
+          {details ? <span className="truncate text-xs text-muted">{details}</span> : null}
+        </div>
       </div>
       {reorder ? (
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${item.name}`}
+            className="rounded-full p-2 text-muted hover:text-primary"
+          >
+            <Pencil className="size-4" />
+          </button>
           <button
             type="button"
             disabled={!canUp}

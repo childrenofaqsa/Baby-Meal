@@ -195,4 +195,46 @@ describe('backup round-trip', () => {
     )
     expect(restoredIngredient?.nutrientIds).toEqual(['nut-protein', 'nut-iron'])
   })
+
+  it('round-trips mealTimeLogs with Blob[] photos', async () => {
+    await database.mealTimeLogs.put({
+      id: '2026-11-29:slot-dinner',
+      date: '2026-11-29',
+      slotId: 'slot-dinner',
+      status: 'feeding_completed',
+      statusTimes: {
+        being_fed: '2026-11-29T18:30:00.000Z',
+        feeding_completed: '2026-11-29T19:00:00.000Z',
+      },
+      statusHistory: [
+        { status: 'being_fed', at: '2026-11-29T18:30:00.000Z' },
+        { status: 'feeding_completed', at: '2026-11-29T19:00:00.000Z' },
+      ],
+      photos: [
+        new Blob([new Uint8Array([21, 22, 23])], { type: 'image/jpeg' }),
+        new Blob([new Uint8Array([31, 32])], { type: 'image/png' }),
+      ],
+      note: 'Ate well',
+    })
+
+    const payload = await buildBackup(database)
+    expect(payload.tables.mealTimeLogs).toHaveLength(1)
+    expect(payload.tables.mealTimeLogs[0]?.photos).toHaveLength(2)
+    expect(payload.tables.mealTimeLogs[0]?.photos[0]).toMatch(/^data:image\/jpeg;base64,/)
+    expect(payload.tables.mealTimeLogs[0]?.photos[1]).toMatch(/^data:image\/png;base64,/)
+
+    const validated = parseBackup(JSON.parse(JSON.stringify(payload)))
+    await database.mealTimeLogs.clear()
+    expect(await database.mealTimeLogs.count()).toBe(0)
+
+    await restoreBackup(validated, { database, confirm: () => true })
+    const restored = await database.mealTimeLogs.get('2026-11-29:slot-dinner')
+    expect(restored?.status).toBe('feeding_completed')
+    expect(restored?.note).toBe('Ate well')
+    expect(restored?.photos).toHaveLength(2)
+    expect(restored?.photos[0]).toBeInstanceOf(Blob)
+    expect(restored?.photos[1]).toBeInstanceOf(Blob)
+    expect(await blobBytes(restored!.photos[0]!)).toEqual(new Uint8Array([21, 22, 23]))
+    expect(await blobBytes(restored!.photos[1]!)).toEqual(new Uint8Array([31, 32]))
+  })
 })

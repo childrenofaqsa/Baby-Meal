@@ -66,6 +66,10 @@ export function parseAppSettings(raw: string | undefined): AppSettings {
         parsed.customizeTab === undefined
           ? DEFAULT_APP_SETTINGS.customizeTab
           : parsed.customizeTab,
+      showMealLabels:
+        typeof parsed.showMealLabels === 'boolean'
+          ? parsed.showMealLabels
+          : DEFAULT_APP_SETTINGS.showMealLabels,
     }
   } catch {
     return {

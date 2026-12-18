@@ -1,17 +1,9 @@
 import { useRef, useState } from 'react'
-import { StickyNote } from 'lucide-react'
-import { PhotoPicker, StatusChip } from '@/components'
+import { StatusChip } from '@/components'
 import type { AmountUnit, FeedingEntry, Meal, MealStatus, PlanEntry } from '@/db'
 import { db } from '@/db'
 import { useNow } from '@/lib/useNow'
-import {
-  FEEDING_STATUSES,
-  MealThumb,
-  StatusSelect,
-  getCountdown,
-  useBlobUrl,
-} from '@/features/planner'
-import { serveFeedingEntry, unserveFeedingEntry } from './combineMeals'
+import { FEEDING_STATUSES, MealThumb, StatusSelect, getCountdown } from '@/features/planner'
 
 interface PlanModeProps {
   mode: 'plan'
@@ -67,15 +59,9 @@ function PlanFeedingCard({
     servedAt: entry.servedAt,
   })
   const [editingStatus, setEditingStatus] = useState(false)
-  const [noteOpen, setNoteOpen] = useState(Boolean(entry.remark))
-  const [platesOpen, setPlatesOpen] = useState(
-    Boolean(entry.beforePhoto || entry.afterPhoto),
-  )
-  const beforeUrl = useBlobUrl(entry.beforePhoto)
-  const afterUrl = useBlobUrl(entry.afterPhoto)
   const served = entry.status === 'fed' || Boolean(entry.servedAt)
+  const discarded = entry.status === 'discarded'
   const longPressTimer = useRef<number | null>(null)
-  const lastServeClickAt = useRef(0)
 
   const clearLongPress = () => {
     if (longPressTimer.current !== null) {
@@ -90,24 +76,6 @@ function PlanFeedingCard({
       longPressTimer.current = null
       onLongPressCombine?.()
     }, 450)
-  }
-
-  const serveNow = async () => {
-    lastServeClickAt.current = Date.now()
-    await db.planEntries.update(entry.id, {
-      servedAt: new Date().toISOString(),
-      status: 'fed',
-    })
-  }
-
-  const unserve = async () => {
-    await db.planEntries
-      .where('id')
-      .equals(entry.id)
-      .modify((row) => {
-        row.status = 'cooked'
-        delete row.servedAt
-      })
   }
 
   const updateStatus = async (status: MealStatus) => {
@@ -129,20 +97,12 @@ function PlanFeedingCard({
     await db.planEntries.update(entry.id, { amount, unit })
   }
 
-  const setPhoto = async (field: 'beforePhoto' | 'afterPhoto', file: File) => {
-    await db.planEntries.update(entry.id, { [field]: file })
-  }
-
-  const updateRemark = async (remark: string) => {
-    if (remark === entry.remark) return
-    await db.planEntries.update(entry.id, { remark })
-  }
-
   return (
     <article
       className={[
         'rounded-2xl bg-surface p-3 shadow-sm',
         served ? 'ring-2 ring-success/40' : '',
+        discarded ? 'opacity-65' : '',
         combineSelected ? 'ring-2 ring-primary' : '',
       ].join(' ')}
       onPointerDown={combineMode ? undefined : startLongPress}
@@ -198,6 +158,9 @@ function PlanFeedingCard({
           >
             {countdown.label}
           </p>
+          {entry.remark ? (
+            <p className="mt-1 text-xs text-muted">{entry.remark}</p>
+          ) : null}
         </div>
       </div>
 
@@ -211,58 +174,7 @@ function PlanFeedingCard({
         </div>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!served) void serveNow()
-          }}
-          onDoubleClick={(event) => {
-            event.preventDefault()
-            if (served && Date.now() - lastServeClickAt.current > 450) void unserve()
-          }}
-          className={[
-            'rounded-full px-3 py-1.5 text-xs font-semibold',
-            served
-              ? 'border border-success bg-green-50 text-success'
-              : 'bg-primary text-white hover:bg-primary-dark',
-          ].join(' ')}
-          title={served ? 'Double-tap to undo serve' : undefined}
-        >
-          {served ? 'Served' : 'Serve now'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setPlatesOpen((v) => !v)}
-          className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-ink"
-        >
-          Plates
-        </button>
-        <button
-          type="button"
-          onClick={() => setNoteOpen((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-ink"
-          aria-expanded={noteOpen}
-        >
-          <StickyNote className="size-3.5" />
-          Note
-        </button>
-      </div>
-
-      {noteOpen ? (
-        <label className="mt-3 block">
-          <span className="mb-1 block text-xs font-medium text-muted">Note</span>
-          <textarea
-            key={`${entry.id}-note-${entry.remark}`}
-            defaultValue={entry.remark}
-            rows={3}
-            onBlur={(event) => void updateRemark(event.target.value.trim())}
-            className="w-full resize-none rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm text-ink outline-none focus:border-primary"
-          />
-        </label>
-      ) : null}
-
-      <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
+      <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-muted">Ate amount</span>
           <input
@@ -296,21 +208,6 @@ function PlanFeedingCard({
           </select>
         </label>
       </div>
-
-      {platesOpen ? (
-        <div className="mt-4 space-y-2">
-          <PhotoPicker
-            label="Before plate photo"
-            previewUrl={beforeUrl}
-            onPick={(file) => void setPhoto('beforePhoto', file)}
-          />
-          <PhotoPicker
-            label="After plate photo"
-            previewUrl={afterUrl}
-            onPick={(file) => void setPhoto('afterPhoto', file)}
-          />
-        </div>
-      ) : null}
     </article>
   )
 }
@@ -318,110 +215,49 @@ function PlanFeedingCard({
 function UnplannedCard({ entry }: { entry: FeedingEntry }) {
   const now = useNow()
   const countdown = getCountdown(entry.serveAt, now, {
-    status: entry.status === 'served' ? 'fed' : undefined,
+    status: entry.status === 'served' ? 'fed' : entry.status === 'discarded' ? 'discarded' : undefined,
     servedAt: entry.servedAt,
   })
-  const [noteOpen, setNoteOpen] = useState(Boolean(entry.note))
-  const [platesOpen, setPlatesOpen] = useState(
-    Boolean(entry.beforePhoto || entry.afterPhoto),
-  )
-  const beforeUrl = useBlobUrl(entry.beforePhoto)
-  const afterUrl = useBlobUrl(entry.afterPhoto)
   const served = entry.status === 'served'
-  const lastServeClickAt = useRef(0)
+  const discarded = entry.status === 'discarded'
 
-  const serveNow = async () => {
-    lastServeClickAt.current = Date.now()
-    await serveFeedingEntry(entry)
-  }
-
-  const unserve = async () => {
-    await unserveFeedingEntry(entry)
-  }
+  const details = [
+    entry.type,
+    entry.amount !== undefined ? `${entry.amount} ${entry.unit ?? 'g'}` : null,
+  ].filter(Boolean)
 
   return (
     <article
       className={[
         'rounded-2xl bg-surface p-3 shadow-sm',
         served ? 'ring-2 ring-success/40' : '',
+        discarded ? 'opacity-65' : '',
       ].join(' ')}
     >
-      <div className="min-w-0">
-        <h3 className="font-semibold text-ink">{entry.name}</h3>
-        <p className="text-xs text-muted">Serve {countdown.absolute}</p>
-        {entry.type ? <p className="text-xs text-muted">{entry.type}</p> : null}
-        <p
-          className={`mt-1 text-sm font-semibold ${
-            countdown.overdue ? 'text-danger' : 'text-primary'
-          }`}
-        >
-          {countdown.label}
-        </p>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            if (!served) void serveNow()
-          }}
-          onDoubleClick={(event) => {
-            event.preventDefault()
-            if (served && Date.now() - lastServeClickAt.current > 450) void unserve()
-          }}
-          className={[
-            'rounded-full px-3 py-1.5 text-xs font-semibold',
-            served
-              ? 'border border-success bg-green-50 text-success'
-              : 'bg-primary text-white',
-          ].join(' ')}
-          title={served ? 'Double-tap to undo serve' : undefined}
-        >
-          {served ? 'Served' : 'Serve now'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setPlatesOpen((v) => !v)}
-          className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-ink"
-        >
-          Plates
-        </button>
-        <button
-          type="button"
-          onClick={() => setNoteOpen((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-ink"
-        >
-          <StickyNote className="size-3.5" />
-          Note
-        </button>
-      </div>
-
-      {noteOpen ? (
-        <textarea
-          key={`${entry.id}-note`}
-          defaultValue={entry.note}
-          rows={3}
-          onBlur={(event) =>
-            void db.feedingEntries.update(entry.id, { note: event.target.value.trim() })
-          }
-          className="mt-3 w-full resize-none rounded-xl border border-border bg-lilac-soft px-3 py-2 text-sm outline-none focus:border-primary"
-        />
-      ) : null}
-
-      {platesOpen ? (
-        <div className="mt-4 space-y-2">
-          <PhotoPicker
-            label="Before plate photo"
-            previewUrl={beforeUrl}
-            onPick={(file) => void db.feedingEntries.update(entry.id, { beforePhoto: file })}
-          />
-          <PhotoPicker
-            label="After plate photo"
-            previewUrl={afterUrl}
-            onPick={(file) => void db.feedingEntries.update(entry.id, { afterPhoto: file })}
-          />
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-semibold text-ink">{entry.name}</h3>
+          <p className="text-xs text-muted">
+            Serve {countdown.absolute}
+            {details.length > 0 ? ` · ${details.join(' · ')}` : ''}
+          </p>
+          <p
+            className={`mt-1 text-sm font-semibold ${
+              countdown.overdue ? 'text-danger' : 'text-primary'
+            }`}
+          >
+            {countdown.label}
+          </p>
+          {entry.note ? (
+            <p className="mt-1 text-xs text-muted">{entry.note}</p>
+          ) : null}
         </div>
-      ) : null}
+        <StatusChip
+          status={
+            served ? 'fed' : discarded ? 'discarded' : 'cooked'
+          }
+        />
+      </div>
     </article>
   )
 }

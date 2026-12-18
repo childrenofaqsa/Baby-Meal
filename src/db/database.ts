@@ -10,6 +10,7 @@ import type {
   Meal,
   MealCategory,
   MealLabel,
+  MealTimeLog,
   Nutrient,
   PlanEntry,
   Slot,
@@ -38,6 +39,7 @@ export class BabyMealDB extends Dexie {
   slots!: EntityTable<Slot, 'id'>
   planEntries!: EntityTable<PlanEntry, 'id'>
   feedingEntries!: EntityTable<FeedingEntry, 'id'>
+  mealTimeLogs!: EntityTable<MealTimeLog, 'id'>
   supplements!: EntityTable<Supplement, 'id'>
   careHabits!: EntityTable<CareHabit, 'id'>
   careLogs!: EntityTable<CareLog, 'id'>
@@ -188,7 +190,7 @@ export class BabyMealDB extends Dexie {
         }
       })
 
-    this.version(SCHEMA_VERSION)
+    this.version(6)
       .stores({
         categories: 'id, order, name',
         nutrients: 'id, order, name',
@@ -214,6 +216,25 @@ export class BabyMealDB extends Dexie {
             if (row.paused === undefined) row.paused = false
           })
       })
+
+    this.version(SCHEMA_VERSION).stores({
+      categories: 'id, order, name',
+      nutrients: 'id, order, name',
+      ingredients: 'id, categoryId, name, favorite, sortOrder, paused',
+      meals: 'id, name, favorite, babyFavorite, isCustom, sortOrder, mealCategoryId',
+      mealCategories: 'id, order, name',
+      mealLabels: 'id, order, name',
+      slots: 'id, order, name',
+      planEntries: 'id, date, slotId, mealId, status, serveAt, combinedFeedingId',
+      feedingEntries: 'id, date, serveAt, status',
+      mealTimeLogs: 'id, date, slotId',
+      supplements: 'id, sortOrder, name, paused',
+      careHabits: 'id, sortOrder, name',
+      careLogs: 'id, kind, itemId, date',
+      logs: 'id, type, at',
+      baby: 'id',
+      meta: 'key',
+    })
   }
 }
 

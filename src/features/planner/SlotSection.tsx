@@ -8,6 +8,7 @@ import { PlanMealCard } from './PlanMealCard'
 interface SlotSectionProps {
   slot: Slot
   slots: Slot[]
+  date: string
   entries: PlanEntry[]
   mealsById: Map<string, Meal>
   ingredientsById: Map<string, Ingredient>
@@ -18,6 +19,7 @@ interface SlotSectionProps {
 export function SlotSection({
   slot,
   slots,
+  date,
   entries,
   mealsById,
   ingredientsById,
@@ -68,7 +70,11 @@ export function SlotSection({
               slots={slots}
             />
           ))}
-          <IngredientTotalsList title={`${slot.name} ingredients`} items={totals} />
+          <IngredientTotalsList
+            title={`${slot.name} ingredients`}
+            items={totals}
+            date={date}
+          />
         </div>
       )}
     </section>

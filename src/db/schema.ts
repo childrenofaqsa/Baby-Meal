@@ -6,6 +6,24 @@ export type MealStatus =
   | 'fed'
   | 'discarded'
 
+export type MealTimeStatus = 'being_fed' | 'feeding_completed' | 'discarded'
+
+export interface MealTimeStatusHistoryEntry {
+  status: MealTimeStatus
+  at: string // ISO timestamp
+}
+
+export interface MealTimeLog {
+  id: string // `${date}:${slotId}`
+  date: string // YYYY-MM-DD
+  slotId: string
+  status: MealTimeStatus | null
+  statusTimes: Partial<Record<MealTimeStatus, string>>
+  statusHistory: MealTimeStatusHistoryEntry[]
+  photos: Blob[]
+  note: string
+}
+
 export type LogType =
   | 'wake'
   | 'sleep'
@@ -220,6 +238,8 @@ export interface AppSettings {
   trackerDayCount: TrackerDayCount
   /** When set, that tab opens in customize/reorder mode. */
   customizeTab: AppTabId | null
+  /** Show meal label pills on meal cards and pickers. */
+  showMealLabels: boolean
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -230,6 +250,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoCombineCookedMeals: false,
   trackerDayCount: 7,
   customizeTab: null,
+  showMealLabels: true,
 }
 
 export const APP_SETTINGS_META_KEY = 'app-settings'
@@ -268,4 +289,4 @@ export function ingredientGridColsClass(zoom: IngredientsZoom): string {
 }
 
 /** Dexie schema version (stores + upgrade path). */
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7

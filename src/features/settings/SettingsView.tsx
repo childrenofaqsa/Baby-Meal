@@ -12,6 +12,7 @@ import { openTabForCustomize, setAppSettings, useAppSettings } from '@/lib/appSe
 import { BackupSection } from './BackupSection'
 import { CategoryManager } from './CategoryManager'
 import { InstallSection } from './InstallSection'
+import { MealCategoryManager } from './MealCategoryManager'
 import { NutrientManager } from './NutrientManager'
 import { SlotManager } from './SlotManager'
 
@@ -83,6 +84,13 @@ export function SettingsView() {
             />
 
             <ToggleRow
+              label="Show labels below meal name"
+              description="In the Meal tab and meal picker, display custom badges, labels, and nutrients under each meal name."
+              checked={settings.showMealLabels}
+              onChange={(showMealLabels) => patch({ showMealLabels })}
+            />
+
+            <ToggleRow
               label="Move completed / discarded below"
               description="In Planar, fully done or discarded timescopes sort under the active ones."
               checked={settings.moveCompletedTimescopesBelow}
@@ -150,8 +158,13 @@ export function SettingsView() {
         </section>
 
         <section>
-          <h2 className="mb-3 text-base font-bold text-ink">Ingredient categories</h2>
+          <h2 className="mb-3 text-base font-bold text-ink">Ingredient types</h2>
           <CategoryManager />
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-base font-bold text-ink">Meal types</h2>
+          <MealCategoryManager />
         </section>
 
         <section>

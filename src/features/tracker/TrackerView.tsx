@@ -26,6 +26,7 @@ import { clearCustomizeTab, setAppSettings, useAppSettings } from '@/lib/appSett
 import { isDueOn } from '@/features/care/careRecurrence'
 import { LOG_TYPE_LABELS, QUICK_LOGS } from './logTypes'
 import { LogTypeView } from './LogTypeView'
+import { QuickLogSheet } from './QuickLogSheet'
 
 function fmtTime(iso?: string): string {
   if (!iso) return ''
@@ -56,6 +57,7 @@ export function TrackerView() {
   const dayCount = settings.trackerDayCount
   const [editMode, setEditMode] = useState(false)
   const [activeType, setActiveType] = useState<LogType | null>(null)
+  const [loggingType, setLoggingType] = useState<LogType | null>(null)
 
   useEffect(() => {
     if (settings.customizeTab === 'tracker') {
@@ -172,7 +174,7 @@ export function TrackerView() {
               <button
                 key={item.type}
                 type="button"
-                onClick={() => setActiveType(item.type)}
+                onClick={() => setLoggingType(item.type)}
                 className="flex flex-col items-center gap-1.5 rounded-2xl bg-surface px-1 py-3 text-center shadow-sm"
               >
                 <span className="flex size-10 items-center justify-center rounded-full bg-lilac text-primary">
@@ -323,6 +325,15 @@ export function TrackerView() {
           })}
         </div>
       </div>
+
+      <QuickLogSheet
+        type={loggingType}
+        onClose={() => setLoggingType(null)}
+        onViewHistory={(type) => {
+          setLoggingType(null)
+          setActiveType(type)
+        }}
+      />
     </div>
   )
 }

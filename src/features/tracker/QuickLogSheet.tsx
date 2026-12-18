@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { Sheet } from '@/components'
 import { db, type LogType } from '@/db'
+import { ClockTimePicker } from './ClockTimePicker'
 import { QUICK_LOGS, type QuickLogDef } from './logTypes'
 
-function toLocalInputValue(date: Date): string {
-  return format(date, "yyyy-MM-dd'T'HH:mm")
+function toDateValue(date: Date): string {
+  return format(date, 'yyyy-MM-dd')
 }
 
-function parseLocalInput(value: string): Date | null {
-  if (!value.trim()) return null
-  const date = new Date(value)
+function toTimeValue(date: Date): string {
+  return format(date, 'HH:mm')
+}
+
+function combineLocalDateTime(dateStr: string, timeStr: string): Date | null {
+  if (!dateStr.trim() || !timeStr.trim()) return null
+  const date = new Date(`${dateStr}T${timeStr}`)
   if (Number.isNaN(date.getTime())) return null
   return date
 }
@@ -18,20 +23,24 @@ function parseLocalInput(value: string): Date | null {
 interface QuickLogSheetProps {
   type: LogType | null
   onClose: () => void
+  onViewHistory?: (type: LogType) => void
 }
 
-export function QuickLogSheet({ type, onClose }: QuickLogSheetProps) {
+export function QuickLogSheet({ type, onClose, onViewHistory }: QuickLogSheetProps) {
   const def: QuickLogDef | undefined = QUICK_LOGS.find((item) => item.type === type)
   const [value, setValue] = useState('')
-  const [at, setAt] = useState(() => toLocalInputValue(new Date()))
+  const [date, setDate] = useState(() => toDateValue(new Date()))
+  const [time, setTime] = useState(() => toTimeValue(new Date()))
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!type) return
+    const now = new Date()
     setValue('')
-    setAt(toLocalInputValue(new Date()))
+    setDate(toDateValue(now))
+    setTime(toTimeValue(now))
     setDescription('')
     setError(null)
   }, [type])
@@ -46,9 +55,9 @@ export function QuickLogSheet({ type, onClose }: QuickLogSheetProps) {
       return
     }
 
-    const atDate = parseLocalInput(at)
+    const atDate = combineLocalDateTime(date, time)
     if (!atDate) {
-      setError('Please enter a valid time.')
+      setError('Please enter a valid date and time.')
       return
     }
 
@@ -97,16 +106,28 @@ export function QuickLogSheet({ type, onClose }: QuickLogSheetProps) {
           </label>
         ) : null}
 
-        <label className="block text-sm font-medium text-ink">
-          Time
-          <input
-            type="datetime-local"
-            value={at}
-            onChange={(e) => {
-              setAt(e.target.value)
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-ink">Time</span>
+          <ClockTimePicker
+            key={type}
+            value={time}
+            onChange={(nextTime) => {
+              setTime(nextTime)
               setError(null)
             }}
-            className="mt-1.5 w-full rounded-2xl border border-border bg-lilac-soft px-4 py-3 text-ink outline-none focus:border-primary"
+          />
+        </div>
+
+        <label className="block text-sm font-medium text-ink">
+          Date
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+              setError(null)
+            }}
+            className="mt-1.5 w-full rounded-2xl border border-border bg-lilac-soft px-4 py-2.5 text-ink outline-none focus:border-primary"
           />
         </label>
 
@@ -140,6 +161,16 @@ export function QuickLogSheet({ type, onClose }: QuickLogSheetProps) {
         >
           {saving ? 'Saving…' : 'Save log'}
         </button>
+
+        {onViewHistory ? (
+          <button
+            type="button"
+            onClick={() => onViewHistory(type)}
+            className="rounded-2xl bg-lilac px-4 py-2.5 text-sm font-semibold text-primary hover:bg-border/60"
+          >
+            View {def.label.toLowerCase()} history
+          </button>
+        ) : null}
       </div>
     </Sheet>
   )

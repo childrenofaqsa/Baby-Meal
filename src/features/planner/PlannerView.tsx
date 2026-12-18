@@ -109,6 +109,7 @@ export function PlannerView() {
             key={slot.id}
             slot={slot}
             slots={slots}
+            date={date}
             entries={list}
             mealsById={mealsById}
             ingredientsById={ingredientsById}
@@ -121,6 +122,7 @@ export function PlannerView() {
           <IngredientTotalsList
             title="All ingredients today"
             items={dayTotals}
+            date={date}
             defaultOpen
           />
         </section>

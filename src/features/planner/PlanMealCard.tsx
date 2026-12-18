@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { StickyNote, Trash2 } from 'lucide-react'
+import { Pencil, StickyNote, Trash2 } from 'lucide-react'
 import { StatusChip } from '@/components'
 import type { Meal, MealStatus, PlanEntry, Slot } from '@/db'
 import { db } from '@/db'
 import { useNow } from '@/lib/useNow'
 import { getCountdown } from './countdown'
+import { EditPlanMealSheet } from './EditPlanMealSheet'
 import { MealThumb } from './MealThumb'
 import { PLANNER_STATUSES, StatusSelect } from './StatusSelect'
 
@@ -21,6 +22,7 @@ export function PlanMealCard({ entry, meal, slots }: PlanMealCardProps) {
     servedAt: entry.servedAt,
   })
   const [editingStatus, setEditingStatus] = useState(false)
+  const [editingEntry, setEditingEntry] = useState(false)
 
   const updateStatus = async (status: MealStatus) => {
     await db.planEntries.update(entry.id, { status })
@@ -88,6 +90,15 @@ export function PlanMealCard({ entry, meal, slots }: PlanMealCardProps) {
                 aria-label="Change status"
               >
                 <StatusChip status={entry.status} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingEntry(true)}
+                aria-label={`Edit ${meal?.name ?? 'meal'}`}
+                title="Edit planned meal"
+                className="rounded-lg p-1.5 text-muted hover:bg-lilac-soft hover:text-primary"
+              >
+                <Pencil className="size-4" />
               </button>
               <button
                 type="button"
@@ -179,6 +190,13 @@ export function PlanMealCard({ entry, meal, slots }: PlanMealCardProps) {
           </div>
         </div>
       ) : null}
+
+      <EditPlanMealSheet
+        open={editingEntry}
+        entry={entry}
+        slots={slots}
+        onClose={() => setEditingEntry(false)}
+      />
     </article>
   )
 }

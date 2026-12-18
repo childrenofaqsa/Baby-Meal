@@ -1,4 +1,4 @@
-import { Carrot, Pause } from 'lucide-react'
+import { Carrot, Pause, Pencil, Trash2 } from 'lucide-react'
 import { MediaThumb } from '@/components'
 import type { Ingredient } from '@/db'
 import { useMediaUrl } from '@/lib/useMediaUrl'
@@ -10,6 +10,7 @@ interface IngredientCardProps {
   imageSizeRem: number
   onToggleSelect: () => void
   onEdit?: () => void
+  onDelete?: () => void
 }
 
 export function IngredientCard({
@@ -19,11 +20,18 @@ export function IngredientCard({
   imageSizeRem,
   onToggleSelect,
   onEdit,
+  onDelete,
 }: IngredientCardProps) {
   const src = useMediaUrl(ingredient.imageUrl, ingredient.imageBlob)
 
   return (
     <div
+      onContextMenu={(e) => {
+        if (!reorderMode && onEdit) {
+          e.preventDefault()
+          onEdit()
+        }
+      }}
       className={[
         'relative flex flex-col items-center gap-1 rounded-2xl bg-surface p-1.5 shadow-sm transition ring-offset-2',
         selected ? 'ring-2 ring-primary' : 'ring-0',
@@ -35,6 +43,20 @@ export function IngredientCard({
         <span className="absolute left-1.5 top-1.5 z-10 rounded-full bg-surface/90 p-1 text-muted shadow-sm">
           <Pause className="size-3" aria-label="Paused" />
         </span>
+      ) : null}
+
+      {!reorderMode && onEdit ? (
+        <button
+          type="button"
+          aria-label={`Edit ${ingredient.name}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit()
+          }}
+          className="absolute right-1 top-1 z-10 rounded-full bg-surface/90 p-1 text-muted shadow-sm hover:bg-lilac hover:text-primary"
+        >
+          <Pencil className="size-3" />
+        </button>
       ) : null}
 
       <button
@@ -60,14 +82,36 @@ export function IngredientCard({
         </span>
       </button>
 
-      {onEdit && reorderMode ? (
-        <button
-          type="button"
-          onClick={onEdit}
-          className="pb-0.5 text-[10px] font-semibold text-primary"
-        >
-          Edit
-        </button>
+      {reorderMode && (onEdit || onDelete) ? (
+        <div className="flex w-full items-center justify-center gap-2 pb-0.5">
+          {onEdit ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onEdit()
+              }}
+              className="rounded-lg px-1.5 py-0.5 text-[10px] font-semibold text-primary hover:bg-lilac"
+            >
+              Edit
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              aria-label={`Delete ${ingredient.name}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onDelete()
+              }}
+              className="rounded-lg p-1 text-danger hover:bg-rose-50"
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

@@ -5,6 +5,18 @@ import { db, type AmountUnit } from '@/db'
 import { compressImage } from '@/lib/imageCompress'
 import { useMediaUrl } from '@/lib/useMediaUrl'
 
+const FEEDING_TYPE_OPTIONS = [
+  'Puree',
+  'Breast milk',
+  'Formula',
+  'Solid',
+  'Snack',
+  'Water',
+  'Juice',
+  'Soup',
+  'Other',
+] as const
+
 interface SaveFeedingFormProps {
   open: boolean
   onClose: () => void
@@ -20,10 +32,12 @@ export function SaveFeedingForm({ open, onClose }: SaveFeedingFormProps) {
 
 function SaveFeedingFields({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
-  const [type, setType] = useState('')
+  const [selectedType, setSelectedType] = useState('')
+  const [customType, setCustomType] = useState('')
   const [amount, setAmount] = useState('')
   const [unit, setUnit] = useState<AmountUnit>('g')
   const [time, setTime] = useState(() => format(new Date(), "yyyy-MM-dd'T'HH:mm"))
+  const [note, setNote] = useState('')
   const [beforeBlob, setBeforeBlob] = useState<Blob | undefined>()
   const [afterBlob, setAfterBlob] = useState<Blob | undefined>()
   const [saving, setSaving] = useState(false)
@@ -54,18 +68,20 @@ function SaveFeedingFields({ onClose }: { onClose: () => void }) {
       const serveAt = new Date(time).toISOString()
       const date = format(new Date(time), 'yyyy-MM-dd')
       const amountNum = amount.trim() === '' ? undefined : Number(amount)
+      const resolvedType =
+        selectedType === 'Other' ? customType.trim() : selectedType.trim()
       await db.feedingEntries.put({
         id: crypto.randomUUID(),
         date,
         name: trimmed,
-        type: type.trim() || undefined,
+        type: resolvedType || undefined,
         amount:
           amountNum !== undefined && Number.isFinite(amountNum) ? amountNum : undefined,
         unit,
         serveAt,
         beforePhoto: beforeBlob,
         afterPhoto: afterBlob,
-        note: '',
+        note: note.trim(),
         status: 'ready',
         isUnplanned: true,
         sourcePlanEntryIds: [],
@@ -89,14 +105,38 @@ function SaveFeedingFields({ onClose }: { onClose: () => void }) {
         />
       </label>
 
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-muted">Type (optional)</span>
-        <input
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
-        />
-      </label>
+      <div className="space-y-2">
+        <span className="block text-xs font-medium text-muted">Type (optional)</span>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Feeding type">
+          {FEEDING_TYPE_OPTIONS.map((option) => {
+            const active = selectedType === option
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedType(active ? '' : option)}
+                className={[
+                  'rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border-primary bg-primary text-white'
+                    : 'border-border bg-lilac-soft text-ink hover:bg-lilac',
+                ].join(' ')}
+              >
+                {option}
+              </button>
+            )
+          })}
+        </div>
+        {selectedType === 'Other' ? (
+          <input
+            value={customType}
+            onChange={(e) => setCustomType(e.target.value)}
+            placeholder="Enter custom type"
+            className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
+          />
+        ) : null}
+      </div>
 
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <label className="block">
@@ -130,6 +170,17 @@ function SaveFeedingFields({ onClose }: { onClose: () => void }) {
           value={time}
           onChange={(e) => setTime(e.target.value)}
           className="w-full rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
+        />
+      </label>
+
+      <label className="block">
+        <span className="mb-1 block text-xs font-medium text-muted">Note (optional)</span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={3}
+          placeholder="Add any details about this feeding…"
+          className="w-full resize-none rounded-xl border border-border bg-lilac-soft px-3 py-2.5 text-sm outline-none focus:border-primary"
         />
       </label>
 

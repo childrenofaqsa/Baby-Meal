@@ -117,6 +117,24 @@ const feedingEntrySchema = looseObject({
   sourcePlanEntryIds: z.array(z.string()),
 })
 
+const mealTimeStatusSchema = z.enum(['being_fed', 'feeding_completed', 'discarded'])
+
+const mealTimeStatusHistoryEntrySchema = looseObject({
+  status: mealTimeStatusSchema,
+  at: z.string(),
+})
+
+const mealTimeLogSchema = looseObject({
+  id: z.string(),
+  date: z.string(),
+  slotId: z.string(),
+  status: mealTimeStatusSchema.nullable(),
+  statusTimes: z.record(z.string(), z.string()).default({}),
+  statusHistory: z.array(mealTimeStatusHistoryEntrySchema).default([]),
+  photos: z.array(dataUrlSchema).default([]),
+  note: z.string().default(''),
+})
+
 const weekDaySchema = z.union([
   z.literal(0),
   z.literal(1),
@@ -196,6 +214,7 @@ const knownTableSchemas = {
   slots: z.array(slotSchema).default([]),
   planEntries: z.array(planEntrySchema).default([]),
   feedingEntries: z.array(feedingEntrySchema).default([]),
+  mealTimeLogs: z.array(mealTimeLogSchema).default([]),
   supplements: z.array(supplementSchema).default([]),
   careHabits: z.array(careHabitSchema).default([]),
   careLogs: z.array(careLogSchema).default([]),
@@ -219,6 +238,7 @@ const BLOB_KEYS_BY_TABLE: Record<string, string[]> = {
   meals: ['imageBlob'],
   planEntries: ['beforePhoto', 'afterPhoto'],
   feedingEntries: ['beforePhoto', 'afterPhoto'],
+  mealTimeLogs: ['photos'],
   supplements: ['imageBlob'],
   careHabits: ['imageBlob'],
   baby: ['photoBlob'],
@@ -257,10 +277,28 @@ function blobKeysForTable(tableName: string, sample?: Record<string, unknown>): 
     for (const [key, value] of Object.entries(sample)) {
       if (value instanceof Blob || (typeof value === 'string' && value.startsWith('data:'))) {
         if (BLOB_KEY_HINT.test(key) || value instanceof Blob) known.add(key)
+      } else if (Array.isArray(value)) {
+        const hasBlob = value.some((item) => item instanceof Blob)
+        const hasDataUrl = value.some(
+          (item) => typeof item === 'string' && item.startsWith('data:'),
+        )
+        if (hasBlob || (hasDataUrl && BLOB_KEY_HINT.test(key))) known.add(key)
       }
     }
   }
   return [...known]
+}
+
+async function serializeBlobArray(items: unknown[]): Promise<string[]> {
+  const result: string[] = []
+  for (const item of items) {
+    if (item instanceof Blob) {
+      result.push(await blobToDataUrl(item))
+    } else if (typeof item === 'string' && item.startsWith('data:')) {
+      result.push(item)
+    }
+  }
+  return result
 }
 
 async function serializeRecord(
@@ -272,14 +310,18 @@ async function serializeRecord(
     const value = out[key]
     if (value instanceof Blob) {
       out[key] = await blobToDataUrl(value)
+    } else if (Array.isArray(value)) {
+      out[key] = await serializeBlobArray(value)
     } else if (!(typeof value === 'string' && value.startsWith('data:'))) {
       delete out[key]
     }
   }
-  // Convert any remaining Blob values (unknown fields from peer agents).
+  // Convert any remaining Blob or Blob[] values (unknown fields from peer agents).
   for (const [key, value] of Object.entries(out)) {
     if (value instanceof Blob) {
       out[key] = await blobToDataUrl(value)
+    } else if (Array.isArray(value) && value.some((item) => item instanceof Blob)) {
+      out[key] = await serializeBlobArray(value)
     }
   }
   return out
@@ -291,6 +333,16 @@ function hydrateRecord<T extends object>(record: T, blobKeys: string[]): T {
   for (const [key, value] of Object.entries(out)) {
     if (typeof value === 'string' && value.startsWith('data:') && (keys.has(key) || BLOB_KEY_HINT.test(key))) {
       out[key] = dataUrlToBlob(value)
+      keys.add(key)
+    } else if (
+      Array.isArray(value) &&
+      (keys.has(key) ||
+        (BLOB_KEY_HINT.test(key) &&
+          value.some((item) => typeof item === 'string' && item.startsWith('data:'))))
+    ) {
+      out[key] = value
+        .filter((item): item is string => typeof item === 'string' && item.startsWith('data:'))
+        .map(dataUrlToBlob)
       keys.add(key)
     } else if (keys.has(key) && !(typeof value === 'string' && value.startsWith('data:'))) {
       delete out[key]

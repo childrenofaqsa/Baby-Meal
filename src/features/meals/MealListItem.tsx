@@ -10,6 +10,7 @@ interface MealListItemProps {
   onToggleFavorite?: () => void
   onEditName?: () => void
   showCheckbox?: boolean
+  showLabels?: boolean
   labels?: MealLabel[]
   nutrients?: Nutrient[]
 }
@@ -21,6 +22,7 @@ export function MealListItem({
   onToggleFavorite,
   onEditName,
   showCheckbox = true,
+  showLabels = true,
   labels = [],
   nutrients = [],
 }: MealListItemProps) {
@@ -72,26 +74,28 @@ export function MealListItem({
               <Baby className="size-3.5 shrink-0 text-primary" aria-label="Baby favorite" />
             ) : null}
           </button>
-          <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-            {meal.isCustom ? <span>Custom</span> : null}
-            {labels.map((label) => (
-              <span
-                key={label.id}
-                className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
-                style={{ backgroundColor: label.color }}
-              >
-                {label.name}
-              </span>
-            ))}
-            {nutrients.map((nutrient) => (
-              <span
-                key={nutrient.id}
-                className="rounded-full border border-border bg-lilac-soft px-2 py-0.5 text-[10px] font-semibold text-ink"
-              >
-                {nutrient.name}
-              </span>
-            ))}
-          </span>
+          {showLabels && (meal.isCustom || labels.length > 0 || nutrients.length > 0) ? (
+            <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+              {meal.isCustom ? <span>Custom</span> : null}
+              {labels.map((label) => (
+                <span
+                  key={label.id}
+                  className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                  style={{ backgroundColor: label.color }}
+                >
+                  {label.name}
+                </span>
+              ))}
+              {nutrients.map((nutrient) => (
+                <span
+                  key={nutrient.id}
+                  className="rounded-full border border-border bg-lilac-soft px-2 py-0.5 text-[10px] font-semibold text-ink"
+                >
+                  {nutrient.name}
+                </span>
+              ))}
+            </span>
+          ) : null}
         </span>
       </div>
 

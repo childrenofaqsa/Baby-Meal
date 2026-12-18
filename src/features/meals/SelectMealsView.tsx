@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import { ChevronLeft } from 'lucide-react'
 import { db } from '@/db'
+import { useAppSettings } from '@/lib/appSettings'
 import { matchMealsByMainIngredients } from '@/lib/matchMeals'
 import { nutrientsForMeal } from '@/lib/mealNutrients'
 import { useSelectionStore } from '@/stores/selectionStore'
@@ -10,6 +11,7 @@ import { MealListItem } from './MealListItem'
 
 export function SelectMealsView() {
   const navigate = useNavigate()
+  const settings = useAppSettings()
   const selectedIngredientIds = useSelectionStore((s) => s.selectedIngredientIds)
   const selectedMealIds = useSelectionStore((s) => s.selectedMealIds)
   const toggleMeal = useSelectionStore((s) => s.toggleMeal)
@@ -112,6 +114,7 @@ export function SelectMealsView() {
               meal={meal}
               selected={selectedMealIds.includes(meal.id)}
               onToggle={() => toggleMeal(meal.id)}
+              showLabels={settings.showMealLabels}
               nutrients={nutrientsForMeal(meal, ingredientsById, nutrientsById)}
             />
           ))
